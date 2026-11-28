@@ -28,6 +28,10 @@ class OnlineOffer(models.Model):
     price_per_pack = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
     title = models.CharField(max_length=160, blank=True)
     is_active = models.BooleanField(default=False)
+    prebooking_enabled = models.BooleanField(
+        default=False,
+        help_text='Allow a customer to request this pack when fewer than one full pack is available.',
+    )
     sort_order = models.PositiveSmallIntegerField(default=0)
     # Small optimized JPEG stored in PostgreSQL: persists across Railway deployments.
     # Do not store product photos in the ephemeral container filesystem.
@@ -155,13 +159,6 @@ class OnlineOrderItem(models.Model):
 
     class Meta:
         ordering = ('id',)
-
-    @property
-    def pack_label(self):
-        category = getattr(self.product, 'category', '')
-        if category == 'egg':
-            return f'{self.pack_size} eggs'
-        return f'{self.pack_size} jar' if self.pack_size == 1 else f'{self.pack_size} jars'
 
 class OnlineOrderItemSource(models.Model):
     """Physical SKU mix selected at packing, before the final POS invoice.

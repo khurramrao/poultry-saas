@@ -91,7 +91,7 @@
     <div class="pd-eyebrow">RayNoor Organic Farms · Lahore</div>
     <h1 id="pd-title">{{ offer.title|default:offer.product.name }}</h1>
     <div class="pd-price">Rs {{ offer.price_per_pack|floatformat:0|intcomma }} <span class="muted small">/ pack</span></div>
-    <div class="pd-tags"><span class="pd-tag">{{ offer.pack_label }}</span>{% if stock_packs %}<span class="pd-tag">✓ In stock</span>{% else %}<span class="pd-tag missing">Out of stock</span>{% endif %}</div>
+    <div class="pd-tags"><span class="pd-tag">{{ offer.pack_label }}</span>{% if stock_packs %}<span class="pd-tag">✓ In stock</span>{% elif offer.prebooking_enabled %}<span class="pd-tag missing">Pre-Booking Open</span>{% else %}<span class="pd-tag missing">Out of stock</span>{% endif %}</div>
     <dl class="pd-information">
       <div><dt>Pack size</dt><dd>{{ offer.pack_label }}</dd></div>
       <div><dt>Product category</dt><dd>{{ offer.product.get_category_display }}</dd></div>
@@ -101,6 +101,7 @@
     </dl>
     {% if offer.description %}<div class="pd-summary"><p>{{ offer.description|product_intro }}</p><a href="#pd-full-details">Read full product information ↓</a></div>{% endif %}
     <div class="shop-minimum-note"><strong>Minimum order: Rs 1,000 in RayNoor products.</strong> Combine this offer with any other products in your cart. Delivery charges don't count toward the minimum.</div>
+    {% if stock_packs %}
     <form method="post" action="{% url 'raynoor_cart_update' %}">{% csrf_token %}
       <input type="hidden" name="offer_id" value="{{ offer.pk }}">
       <div class="field">
@@ -114,6 +115,12 @@
       <div class="pd-subtotal" aria-live="polite"><span>Product subtotal (delivery extra)</span><strong id="pd-line-total" data-unit-price="{{ offer.price_per_pack|stringformat:'f' }}">Rs {{ offer.price_per_pack|floatformat:0|intcomma }}</strong></div>
       <button type="submit" class="button" style="width:100%;min-height:51px" {% if not stock_packs %}disabled{% endif %}>🛒 Add to Cart</button>
     </form>
+    {% elif offer.prebooking_enabled %}
+    <div style="background:#fff8e9;border:1px solid #ead5a7;padding:13px 15px;border-radius:12px;margin:14px 0;color:#73551e;font-size:13px">This pack is currently out of stock. Send a request and our team will confirm availability, price and delivery.</div>
+    <a class="button" href="{% url 'raynoor_online_prebooking' offer_id=offer.pk %}" style="display:block;text-align:center;background:#96722e;text-decoration:none;padding:15px">Pre-Book Now →</a>
+    {% else %}
+    <div class="notice">This pack is currently unavailable for sale or pre-booking.</div>
+    {% endif %}
     <p class="small muted" style="margin:13px 0 0">Delivery charge is calculated at checkout for your Lahore area. Cash on delivery available in supported areas.</p>
     {% if not zones_active %}<div class="notice">Checkout is unavailable until Lahore delivery areas are activated.</div>{% endif %}
   </section>

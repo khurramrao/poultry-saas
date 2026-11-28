@@ -134,7 +134,7 @@
         <div class="pb-record-panel">
           <div class="pb-detail-grid">
             <div class="pb-detail-box"><small>Customer contact</small><div class="pb-inline-links"><a href="tel:{{ booking.customer_phone }}"><i class="fa-solid fa-phone"></i> {{ booking.customer_phone }}</a><a href="https://wa.me/{{ booking.whatsapp_number }}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a></div>{% if booking.customer_id %}<div style="margin-top:8px"><a href="{% url 'egg_pos_customer_detail' booking.customer_id %}">View customer account</a></div>{% endif %}</div>
-            <div class="pb-detail-box"><small>Delivery location</small><div>{{ booking.delivery_area|default:"Not set" }}</div><div class="pb-small">Recorded by {{ booking.created_by.username }}</div></div>
+            <div class="pb-detail-box"><small>Delivery location</small><div>{{ booking.delivery_area|default:"Not set" }}</div><div class="pb-small">Recorded by {% if booking.created_by %}{{ booking.created_by.username }}{% else %}Online Store (customer request){% endif %}</div></div>
             <div class="pb-detail-box"><small>Expected delivery</small><div>{{ booking.expected_date|date:"d M Y"|default:"Not set" }}</div><div class="pb-small"><strong>Time:</strong> {{ booking.delivery_window_display|default:"Not set" }}</div><div class="pb-small">{{ booking.get_channel_display }} enquiry · preferred window, subject to confirmation</div></div>
           </div>
           <div class="pb-detail-extra" aria-label="Pre-booking quoted rates">
@@ -184,7 +184,7 @@
             {% endif %}
           </div>
           {% if booking.whatsapp_confirmation %}<p class="pb-muted pb-wa-hint">WhatsApp opens with a prepared message. Please review it and tap Send. This does not automatically change the booking status.</p>{% endif %}
-          <details class="pb-subdetails" style="max-width:100%"><summary><i class="fa-solid fa-clock-rotate-left"></i> History &amp; Audit Trail</summary><div class="pb-events">{% for event in booking.events.all %}<p>{{ event.created_at|date:"d M Y H:i" }} · <strong>{{ event.action }}</strong> by {{ event.actor.username }} — {{ event.details }}</p>{% empty %}<p>No history yet.</p>{% endfor %}</div></details>
+          <details class="pb-subdetails" style="max-width:100%"><summary><i class="fa-solid fa-clock-rotate-left"></i> History &amp; Audit Trail</summary><div class="pb-events">{% for event in booking.events.all %}<p>{{ event.created_at|date:"d M Y H:i" }} · <strong>{{ event.action }}</strong> by {% if event.actor %}{{ event.actor.username }}{% else %}Online Store{% endif %} — {{ event.details }}</p>{% empty %}<p>No history yet.</p>{% endfor %}</div></details>
         </div>
       </details>
       {% empty %}

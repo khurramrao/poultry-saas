@@ -7,12 +7,12 @@ from api.models.egg_pos import EggPOSProduct
 
 
 class OnlineOfferSetupForm(forms.ModelForm):
-    photo_upload = forms.FileField(required=False, label='Upload egg pack photo (JPG / PNG / WebP)')
+    photo_upload = forms.FileField(required=False, label='Upload product photo (JPG / PNG / WebP)')
     remove_photo = forms.BooleanField(required=False, label='Remove current photo')
 
     class Meta:
         model = OnlineOffer
-        fields = ('product', 'pack_size', 'title', 'description', 'seo_title', 'seo_description', 'egg_weight_label', 'price_per_pack', 'photo_fit', 'photo_position', 'photo_alt', 'sort_order', 'is_active')
+        fields = ('product', 'pack_size', 'title', 'description', 'seo_title', 'seo_description', 'egg_weight_label', 'price_per_pack', 'photo_fit', 'photo_position', 'photo_alt', 'sort_order', 'is_active', 'prebooking_enabled')
         labels = {
             'product': 'Existing RayNoor POS product', 'pack_size': 'Egg pack or sealed jar',
             'title': 'Retail pack title (optional)', 'description': 'Product description (formatted)',
@@ -22,6 +22,7 @@ class OnlineOfferSetupForm(forms.ModelForm):
             'photo_fit': 'Photo display', 'photo_position': 'Photo alignment',
             'photo_alt': 'Image description (HTML alt text / SEO)',
             'sort_order': 'Display order', 'is_active': 'Show pack in online shop',
+            'prebooking_enabled': 'Allow pre-booking when out of stock',
         }
         widgets = {
             'price_per_pack': forms.NumberInput(attrs={'min': '0.01', 'step': '0.01'}),

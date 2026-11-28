@@ -1,0 +1,48 @@
+{% extends 'api/online_base.html' %}{% load humanize %}
+{% block page_title %}Pre-Book {{ offer.title|default:offer.product.name }} · RayNoor{% endblock %}
+{% block meta_description %}Request a pre-booking for {{ offer.title|default:offer.product.name }} from RayNoor Organic Farms. Stock and delivery are subject to confirmation.{% endblock %}
+{% block body %}
+<style>
+  .prebook-wrap{max-width:840px;margin:25px auto 45px}
+  .prebook-card{background:white;border:1px solid #dfebe2;border-radius:18px;padding:25px;box-shadow:0 9px 26px rgba(15,65,41,.045)}
+  .prebook-card h1{font:800 clamp(24px,3vw,33px)/1.17 Georgia,serif;color:#103c2b;margin:6px 0 10px}
+  .prebook-card .kicker{color:#916922;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .prebook-product{display:flex;align-items:center;gap:16px;border:1px solid #e3eee6;border-radius:12px;padding:12px 14px;margin:18px 0;background:#f9fcf9}
+  .prebook-product img{width:90px;height:90px;object-fit:contain;background:white;border:1px solid #e2e8e2;border-radius:9px}
+  .prebook-product strong{display:block;font-size:16px;color:#183f30}
+  .prebook-product small{display:block;margin:6px 0;color:#577565;font-size:12px}
+  .prebook-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 17px}
+  .prebook-alert{border:1px solid #f1caac;color:#9e412d;background:#fff6f1;padding:12px 14px;border-radius:10px;margin:12px 0;font-size:13px}
+  .prebook-terms{font-size:12px;line-height:1.65;color:#4f705e;background:#f3faf4;padding:13px;border-radius:12px;margin:18px 0}
+  .prebook-submit{width:100%;min-height:52px;font-weight:800}
+  @media(max-width:620px){.prebook-wrap{margin:14px auto 25px}.prebook-card{padding:18px}.prebook-grid{grid-template-columns:1fr}.prebook-product img{width:72px;height:72px}}
+</style>
+<nav class="breadcrumbs"><a href="{% url 'raynoor_store' %}">Shop Products</a> / <a href="{% url 'raynoor_product_detail' offer_id=offer.pk %}">{{ offer.title|default:offer.product.name }}</a> / Pre-Booking</nav>
+<div class="prebook-wrap">
+  <section class="prebook-card" aria-labelledby="prebook-title">
+    <div class="kicker">RayNoor Organic Farms · Lahore</div>
+    <h1 id="prebook-title">Request a Pre-Booking</h1>
+    <p class="muted small">This product is currently unavailable. Share your request, and we'll contact you before confirming an order.</p>
+    <div class="prebook-product">
+      {% if offer.has_photo %}<img src="{% url 'raynoor_offer_photo' offer_id=offer.pk %}?v={{ offer.photo_updated_at|date:'U' }}" alt="{{ offer.photo_alt|default:offer.title|default:offer.product.name }}">{% else %}<span style="font-size:40px" aria-hidden="true">{% if offer.product.is_egg %}🥚{% elif offer.product.category == 'ghee' %}🫙{% else %}🍯{% endif %}</span>{% endif %}
+      <div><strong>{{ offer.title|default:offer.product.name }}</strong><small>{{ offer.pack_label }} · Published rate Rs {{ offer.price_per_pack|floatformat:0|intcomma }} per pack</small><small>Rate shown is a quote, not a confirmed sale price.</small></div>
+    </div>
+    {% if error %}<div class="prebook-alert" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{% url 'raynoor_online_prebooking' offer_id=offer.pk %}">{% csrf_token %}
+      <input type="hidden" name="request_token" value="{{ form.request_token }}">
+      <div class="prebook-grid">
+        <div class="field"><label for="pb-customer">Full name *</label><input id="pb-customer" name="customer_name" value="{{ form.customer_name }}" maxlength="150" autocomplete="name" required></div>
+        <div class="field"><label for="pb-phone">WhatsApp / Mobile *</label><input id="pb-phone" type="tel" name="customer_phone" value="{{ form.customer_phone }}" placeholder="03XXXXXXXXX" autocomplete="tel" maxlength="20" required></div>
+        <div class="field"><label for="pb-area">Lahore delivery area *</label><input id="pb-area" name="delivery_area" value="{{ form.delivery_area }}" maxlength="180" placeholder="e.g. Johar Town" required></div>
+        <div class="field"><label for="pb-quantity">Packs requested *</label><input id="pb-quantity" type="number" name="quantity" min="1" max="24" step="1" value="{{ form.quantity|default:'1' }}" required></div>
+        <div class="field"><label for="pb-date">Preferred delivery date (optional)</label><input id="pb-date" type="date" name="expected_date" value="{{ form.expected_date }}"><small>Preference only — not a delivery promise.</small></div>
+        <div class="field"><label for="pb-notes">Note (optional)</label><input id="pb-notes" name="notes" maxlength="250" value="{{ form.notes }}" placeholder="Any packaging or delivery preference"></div>
+      </div>
+      <div class="prebook-terms">By submitting, you are requesting stock availability. <strong>There is no payment, stock reservation, or confirmed delivery at this stage.</strong> RayNoor will contact you to reconfirm the quantity, rate, and timing. A team member can send a WhatsApp receipt once your request is recorded.</div>
+      <div style="position:absolute;left:-10000px" aria-hidden="true"><label>Leave this blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button type="submit" class="button prebook-submit">Send Pre-Booking Request</button>
+    </form>
+    <p class="muted small" style="margin:14px 0 0">Need another product? <a class="muted-link" href="{% url 'raynoor_store' %}">Return to Shop</a></p>
+  </section>
+</div>
+{% endblock %}

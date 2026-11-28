@@ -102,6 +102,7 @@
       </div>
       <div class="setup-field"><label for="setup-order">Display order</label><input id="setup-order" type="number" name="sort_order" min="0" value="{{ offer_values.sort_order }}"></div>
       <div class="setup-field"><label class="setup-check"><input name="is_active" type="checkbox" {% if offer_values.is_active %}checked{% endif %}> Publish this pack on online store</label></div>
+      <div class="setup-field"><label class="setup-check"><input name="prebooking_enabled" type="checkbox" {% if offer_values.prebooking_enabled %}checked{% endif %}> Accept online pre-booking when this pack is out of stock</label><div class="setup-help">Customers can send a request; this does not reserve inventory, take payment or guarantee delivery. Disabled by default.</div></div>
       <div class="setup-actions"><button class="setup-primary" type="submit">{% if edit_offer %}Save pack changes{% else %}Save retail offer{% endif %}</button>{% if edit_offer %}<a class="setup-secondary" href="{% url 'raynoor_shop_setup' %}#packs">Cancel edit</a>{% endif %}</div>
     </form>
     <div class="setup-grid" style="margin-top:18px"><table><thead><tr><th>Retail pack</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>

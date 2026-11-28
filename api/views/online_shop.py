@@ -1,5 +1,7 @@
 """Public RayNoor Lahore shop + separate admin-only fulfillment dashboard."""
 import re
+import uuid
+from datetime import date, timedelta
 from django.views.decorators.cache import never_cache
 from decimal import Decimal
 from django.contrib import messages
@@ -17,6 +19,9 @@ from api.models.online_shop import OnlineRetailAccount, OnlineOffer, OnlineOffer
 from api.forms_online_shop import OnlineOfferSetupForm, OnlineDeliveryZoneSetupForm
 from api.services.online_offer_images import prepare_offer_photo
 from api.models.egg_pos import EggPOSProduct
+from api.models.egg_pos_prebooking import (
+    EggPOSManualPrebooking, EggPOSManualPrebookingLine, EggPOSManualPrebookingEvent,
+)
 from api.services.online_shop import checkout_order, action_order, free_available, cash
 
 
@@ -64,7 +69,7 @@ def offer_photo(request, offer_id):
         raise Http404('Photo not found')
     response = HttpResponse(bytes(offer.photo_data), content_type='image/jpeg')
     response['X-Content-Type-Options'] = 'nosniff'
-    response['Content-Disposition'] = 'inline; filename="raynoor-product.jpg"'
+    response['Content-Disposition'] = 'inline; filename="raynoor-egg-pack.jpg"'
     response['Cache-Control'] = 'public, max-age=300' if public else 'private, no-store'
     return response
 
@@ -109,6 +114,132 @@ def product_detail(request, offer_id):
     })
 
 
+@require_http_methods(['GET', 'POST'])
+@never_cache
+def online_prebooking(request, offer_id):
+    """Customer request for a *published, enabled, unavailable pack*.
+
+    No stock reservation, POS sale, inventory deduction or ledger posting.
+    Staff must reconfirm in the existing manual pre-booking register.
+    """
+    offer = get_object_or_404(
+        OnlineOffer.objects.select_related('product').filter(
+            is_active=True, prebooking_enabled=True, product__is_active=True,
+        ).defer('photo_data'), pk=offer_id,
+    )
+    if free_available(offer.product_id) >= offer.pack_size:
+        messages.info(request, 'This pack is now available. Please add it to your cart instead.')
+        return redirect('raynoor_product_detail', offer_id=offer.pk)
+
+    initial = {
+        'customer_name': '', 'customer_phone': '', 'delivery_area': '',
+        'expected_date': '', 'quantity': '1', 'notes': '',
+        'request_token': str(uuid.uuid4()),
+    }
+    if request.method == 'GET':
+        account = _account(request)
+        if account:
+            initial.update(customer_name=account.name, customer_phone=account.phone)
+        return render(request, 'api/online_prebooking.html', {
+            **_context(request), 'offer': offer, 'form': initial, 'error': '',
+        })
+
+    data = {key: (request.POST.get(key) or '').strip() for key in initial}
+    error = ''
+    try:
+        if request.POST.get('website'):
+            raise ValueError('Could not submit the request. Please try again.')
+        name = data['customer_name']
+        if not (2 <= len(name) <= 150):
+            raise ValueError('Enter your name (2–150 characters).')
+        phone = _clean_phone(data['customer_phone'])
+        if not (1 <= len(data['delivery_area']) <= 180):
+            raise ValueError('Enter your Lahore delivery area (up to 180 characters).')
+        if len(data['notes']) > 250:
+            raise ValueError('Please keep notes below 250 characters.')
+        try:
+            qty = int(data['quantity'])
+        except (TypeError, ValueError):
+            raise ValueError('Choose a valid whole-number quantity.')
+        if not 1 <= qty <= 24:
+            raise ValueError('Choose between 1 and 24 packs.')
+        requested_date = None
+        if data['expected_date']:
+            try:
+                requested_date = date.fromisoformat(data['expected_date'])
+            except ValueError:
+                raise ValueError('Enter a valid preferred delivery date.')
+            today = timezone.localdate()
+            if not today <= requested_date <= today + timedelta(days=90):
+                raise ValueError('Choose a preferred date within the next 90 days.')
+        try:
+            token = uuid.UUID(data['request_token'])
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError('The form expired. Please reload and submit again.')
+
+        # Secondary database-backed limit prevents repeated public requests
+        # even if local-memory cache is reset between Railway workers.
+        with transaction.atomic():
+            old = EggPOSManualPrebooking.objects.filter(request_token=token).first()
+            if old:
+                messages.success(request, f'Request {old.booking_number} has already been received. No duplicate was created.')
+                return redirect('raynoor_store')
+            current_offer = OnlineOffer.objects.select_for_update().select_related('product').get(pk=offer.pk)
+            if not current_offer.is_active or not current_offer.prebooking_enabled or not current_offer.product.is_active:
+                raise ValueError('This item is no longer accepting pre-bookings.')
+            if free_available(current_offer.product_id) >= current_offer.pack_size:
+                messages.info(request, 'This pack is available again. Please use Add to Cart.')
+                return redirect('raynoor_product_detail', offer_id=offer.pk)
+            since = timezone.now() - timedelta(hours=24)
+            recent = EggPOSManualPrebooking.objects.filter(
+                channel='online', customer_phone=phone, created_at__gte=since,
+            )
+            if recent.count() >= 4:
+                raise ValueError('You have reached today’s request limit. Please contact RayNoor for assistance.')
+            active_same_offer = recent.filter(
+                status__in=['awaiting_stock', 'contact_customer', 'confirmed'],
+                lines__product_id=current_offer.product_id,
+                lines__unit={1:'jar', 6:'pack6', 12:'dozen', 30:'tray'}.get(current_offer.pack_size, ''),
+            ).exists()
+            if active_same_offer:
+                raise ValueError('You already have a recent request for this product. RayNoor will contact you.')
+            unit = 'jar' if not current_offer.product.is_egg else {6:'pack6', 12:'dozen', 30:'tray'}.get(current_offer.pack_size)
+            if not unit:
+                raise ValueError('This pack cannot currently be pre-booked.')
+            if not (Decimal('0.01') <= current_offer.price_per_pack <= Decimal('99999999.99')):
+                raise ValueError('This pack is not accepting priced pre-bookings right now.')
+            booking = EggPOSManualPrebooking.objects.create(
+                request_token=token, customer_name=name, customer_phone=phone,
+                channel='online', delivery_area=data['delivery_area'],
+                expected_date=requested_date,
+                notes=(f'Online Store offer #{offer.pk}' +
+                       (f' · Customer note: {data["notes"]}' if data['notes'] else '')),
+                status='awaiting_stock', created_by=None,
+            )
+            EggPOSManualPrebookingLine.objects.create(
+                booking=booking, product=current_offer.product,
+                quantity=qty, unit=unit, quoted_unit_price=current_offer.price_per_pack,
+            )
+            EggPOSManualPrebookingEvent.objects.create(
+                booking=booking, action='created', actor=None,
+                details=f'Customer submitted via Online Store; offer #{offer.pk}; stock not reserved.',
+            )
+        messages.success(request, (
+            f'Pre-booking request {booking.booking_number} received. '
+            'Stock and delivery are not confirmed. Our team will contact you.'
+        ))
+        return redirect('raynoor_store')
+    except ValueError as exc:
+        error = str(exc)
+    except IntegrityError:
+        error = 'We could not save this request. Please try again.'
+    if not data['request_token']:
+        data['request_token'] = str(uuid.uuid4())
+    return render(request, 'api/online_prebooking.html', {
+        **_context(request), 'offer': offer, 'form': data, 'error': error,
+    }, status=400)
+
+
 def storefront(request):
     offers = list(OnlineOffer.objects.filter(is_active=True, product__is_active=True)
                   .select_related('product').defer('photo_data').order_by('sort_order', 'id'))
@@ -117,7 +248,10 @@ def storefront(request):
         available = free_available(offer.product_id)
         products.append({'offer': offer, 'stock_packs': min(24, available // offer.pack_size)})
     return render(request, 'api/online_storefront.html', {
-        **_context(request), 'products': products, 'zones_active': OnlineDeliveryZone.objects.filter(is_active=True).exists(),
+        **_context(request), 'products': products,
+        'categories': [(key, label) for key, label in EggPOSProduct.CATEGORY_CHOICES
+                       if any(r['offer'].product.category == key for r in products)],
+        'zones_active': OnlineDeliveryZone.objects.filter(is_active=True).exists(),
     })
 
 
@@ -266,8 +400,8 @@ def _order_status_context(order):
     cancelled = order.status in (OnlineOrder.CANCELLED, OnlineOrder.EXPIRED) or expired
     descriptions = {
         OnlineOrder.RESERVED: 'We have received your order and are checking availability. We will confirm it shortly.',
-        OnlineOrder.CONFIRMED: 'Your order is confirmed. We are preparing your products for packing.',
-        OnlineOrder.PACKED: 'Your products are packed and ready for delivery.',
+        OnlineOrder.CONFIRMED: 'Your order is confirmed. We are preparing your eggs for packing.',
+        OnlineOrder.PACKED: 'Your eggs are packed and ready for delivery.',
         OnlineOrder.DISPATCHED: 'Your order is on its way to your Lahore address.',
         OnlineOrder.DELIVERED: 'Your order has been delivered. Thank you for choosing RayNoor.',
     }
@@ -513,6 +647,7 @@ def shop_setup(request):
         'egg_weight_label': field_value('offer', 'egg_weight_label'),
         'sort_order': field_value('offer', 'sort_order', '0'),
         'is_active': checkbox_value('offer', 'is_active'),
+        'prebooking_enabled': checkbox_value('offer', 'prebooking_enabled'),
     }
     zone_values = {
         'name': field_value('zone', 'name'),

@@ -11,6 +11,7 @@ CHANNELS = (
     ("tiktok", "TikTok"), ("facebook", "Facebook"),
     ("instagram", "Instagram"), ("whatsapp", "WhatsApp"),
     ("phone", "Phone Call"), ("other", "Other"),
+    ("online", "Online Store"),
 )
 UNITS = (("egg", "Eggs"), ("pack6", "6-Egg Packs"),
          ("dozen", "Dozens (12)"), ("tray", "Trays (30)"),
@@ -48,8 +49,9 @@ class EggPOSManualPrebooking(models.Model):
                                          help_text="Manual POS invoice/reference only; no automatic sale link")
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancellation_reason = models.CharField(max_length=255, blank=True)
+    # None denotes a customer-created online pre-booking; staff entries keep their actor.
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-                                   related_name="egg_manual_prebookings_created")
+                                   null=True, blank=True, related_name="egg_manual_prebookings_created")
     request_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -152,8 +154,9 @@ class EggPOSManualPrebookingEvent(models.Model):
     booking = models.ForeignKey(EggPOSManualPrebooking, on_delete=models.CASCADE, related_name="events")
     action = models.CharField(max_length=35)
     details = models.TextField(blank=True)
+    # A public website event has no authenticated staff actor.
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-                              related_name="egg_manual_prebooking_events")
+                              null=True, blank=True, related_name="egg_manual_prebooking_events")
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     class Meta:
