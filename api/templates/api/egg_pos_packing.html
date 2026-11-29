@@ -1,16 +1,40 @@
-{% extends 'api/egg_pos_base.html' %}{% load humanize %}
+{% extends 'api/egg_pos_base.html' %}{% load humanize l10n %}
 {% block egg_pos_content %}
 <style>
 .rp-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}.rp-title h2{font-size:24px;margin:0;color:#083957}.rp-title p{font-size:12px;color:#687b8f;max-width:760px;margin:7px 0 0}.rp-title a{background:#fff;color:#145c77;text-decoration:none;border:1px solid #dce8ee;padding:10px 14px;border-radius:10px;font-weight:800;font-size:12px}
 .rp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.rp-card{background:#fff;border:1px solid #dce7ef;border-radius:16px;margin-bottom:14px;padding:18px;box-shadow:0 6px 20px rgba(10,46,66,.04)}.rp-card h3{font-size:17px;color:#143f5d;margin:0 0 5px}.rp-card .tip{font-size:12px;color:#667c8a;line-height:1.5;margin:0 0 12px}.rp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rp-field{display:flex;flex-direction:column;gap:5px;min-width:0}.rp-field.full{grid-column:1/-1}.rp-field label{font-size:11px;text-transform:uppercase;font-weight:900;color:#4d6a7a}.rp-field input,.rp-field select,.rp-field textarea{background:#fff;border:1px solid #d1e0e7;border-radius:10px;padding:10px;width:100%;min-width:0;color:#173f54;font:inherit;font-size:13px}.rp-field textarea{min-height:60px}.rp-btn{border:0;cursor:pointer;background:#158e5a;color:white;padding:12px 18px;border-radius:11px;font-weight:900;font-size:12px}.rp-btn.outline{border:1px solid #c6dbd2;background:#f4faf6;color:#126a49}.rp-btn.warn{background:#fef2e9;color:#ab541c}.rp-pill{padding:5px 8px;border-radius:99px;background:#e6f6ec;color:#187544;white-space:nowrap;font-size:10px;font-weight:900}.rp-pill.low{background:#fff2e3;color:#af6007}.rp-table{overflow-x:auto}.rp-table table{width:100%;border-collapse:collapse;font-size:12px}.rp-table th{text-align:left;padding:10px;border-bottom:1px solid #e3edf2;color:#688294;font-size:10px;text-transform:uppercase}.rp-table td{padding:10px;border-bottom:1px solid #eef2f5;color:#21475b;vertical-align:middle}.rp-table strong{color:#092f48}.rp-note{border:1px solid #cde5d7;border-radius:12px;background:#f2faf5;padding:12px 14px;color:#215d42;font-size:12px;line-height:1.5;margin:0 0 16px}.rp-small{font-size:11px;color:#6c8290}.rp-separator{margin-top:15px;padding-top:10px;border-top:1px solid #edf1f5}.rp-inline{display:flex;gap:8px;align-items:center;justify-content:space-between}.rp-line{padding:7px 0;border-bottom:1px solid #eff4f7;font-size:12px}.rp-line form{display:inline}.rp-line button{font-size:11px;border:0;background:#fff2e9;color:#a34a14;border-radius:7px;padding:6px 9px;cursor:pointer}.rp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.rp-kpi{background:#fff;border:1px solid #dce7ef;border-radius:13px;padding:12px 15px}.rp-kpi small{display:block;text-transform:uppercase;color:#688091;font-size:10px;font-weight:900}.rp-kpi strong{font-size:20px;color:#0f3b56;display:block;margin-top:6px}
 @media(max-width:1000px){.rp-grid{grid-template-columns:1fr}}@media(max-width:550px){.rp-card{padding:13px}.rp-form{grid-template-columns:1fr}.rp-field.full{grid-column:auto}.rp-kpis{grid-template-columns:1fr}.rp-title h2{font-size:20px}}
+
+/* Material inventory browser: visual-only controls; existing finance and stock forms are unchanged. */
+.rp-browser-head{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.rp-browser-head h3{margin:0 0 5px}
+.rp-browser-stats{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 0}
+.rp-browser-stat{background:#f3f8fa;border:1px solid #dce8ed;border-radius:9px;padding:6px 10px;font-size:11px;color:#45677a}
+.rp-browser-stat strong{color:#0a425e;font-size:12px}
+.rp-material-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.rp-search-wrap{flex:1 1 270px;position:relative}
+.rp-search-wrap input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #c9dce5;background:#fff;color:#163f54;font-size:13px}
+.rp-search-wrap input:focus-visible,.rp-material-filter:focus-visible,.rp-add-shortcut:focus-visible,.rp-pager button:focus-visible{outline:2px solid #168a61;outline-offset:2px}
+.rp-material-filters{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.rp-material-filter{background:#fff;color:#33596c;border:1px solid #d5e5eb;border-radius:25px;padding:8px 12px;font-size:11px;font-weight:800;cursor:pointer}
+.rp-material-filter[aria-pressed='true']{background:#128454;border-color:#128454;color:#fff}
+.rp-material-filter .rp-filter-count{display:inline-flex;align-items:center;justify-content:center;min-width:19px;padding:1px 5px;margin-left:5px;border-radius:25px;background:#edf3f5;color:#315a6e;font-size:10px}
+.rp-material-filter[aria-pressed='true'] .rp-filter-count{background:rgba(255,255,255,.19);color:#fff}
+.rp-browser-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:12px 0 8px}
+.rp-browser-actions .rp-small{margin-right:5px}
+.rp-add-shortcut{background:#eef8f2;color:#126948;border:1px solid #cae6d7;padding:7px 10px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer}
+.rp-pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:12px}
+.rp-pager button{padding:7px 12px;border:1px solid #cbdde4;background:#fff;border-radius:8px;color:#135170;font-size:12px;font-weight:800;cursor:pointer}
+.rp-pager button:disabled{opacity:.4;cursor:not-allowed}
+.rp-material-table tbody tr[hidden]{display:none}
+@media(max-width:550px){.rp-browser-actions,.rp-material-filters{gap:5px}.rp-material-filter{padding:7px 9px}.rp-browser-stats{width:100%}}
 </style>
 <div class="rp-title"><div><h2><i class="fa-solid fa-box-open"></i> Packing Materials &amp; Production</h2><p>Purchase jars-with-caps, pouches, labels and bulk contents as inventory; turn them into finished retail stock when physically packed.</p></div><a href="{% url 'egg_pos_inventory' %}">← Retail Inventory</a></div>
 <div class="rp-note"><strong>Important:</strong> A jar supplied with its cap is <strong>ONE packaging item</strong>. Record 100 jars with caps as <strong>100 sets</strong>; use 1 set in each finished jar recipe. Do not add the cap again. These purchases are <strong>inventory assets</strong>, not Admin Expenses. An already-filled supplier ghee jar must use your normal Stock In process, not be produced a second time here.</div>
 <div class="rp-kpis"><div class="rp-kpi"><small>Raw &amp; packing material types</small><strong>{{ materials|length }}</strong></div><div class="rp-kpi"><small>Product packing recipes</small><strong>{{ recipes|length }}</strong></div><div class="rp-kpi"><small>Recent packing batches</small><strong>{{ runs|length }}</strong></div></div>
 <div class="rp-grid">
   <section class="rp-card"><h3>1. Create material</h3><p class="tip">Examples: HONEY-JAR-500-CAP (piece/set); POUCH-CHILLI-250 (piece); BULK-HONEY (grams); COW-GHEE-LABEL (piece).</p>
-    <form method="post" class="rp-form">{% csrf_token %}<input type="hidden" name="action" value="material">
+    <form method="post" class="rp-form" id="rp-material-create-form">{% csrf_token %}<input type="hidden" name="action" value="material">
       <div class="rp-field"><label>Material SKU</label><input name="code" maxlength="45" required placeholder="HONEY-JAR-500-CAP"></div>
       <div class="rp-field"><label>Material Name</label><input name="name" required maxlength="160" placeholder="500g jar with cap"></div>
       <div class="rp-field"><label>Material Type</label><select name="kind" id="rp-material-kind"><option value="packaging">Packaging</option><option value="ingredient">Bulk ingredient / contents</option></select></div>
@@ -65,24 +89,154 @@
     <p class="rp-note" style="margin-top:16px"><b>Safety:</b> Packing is blocked when any material or ingredient is short, expired or absent from the recipe. Packaging-only recipes cannot create phantom filled jars. Current version does not include reversing posted packing batches.</p>
   </section>
 </div>
-<section class="rp-card"><h3>Material Balances</h3><p class="tip">These are balance-sheet inventory items; purchase is not an operating expense. In Stock Value uses the remaining FIFO lots.</p>
-<div class="rp-table"><table><thead><tr><th>Material</th><th>Type / Purpose</th><th>Available</th><th>Stock Value</th><th>Warning</th></tr></thead><tbody>
-{% for m in materials %}<tr><td><strong>{{ m.code }}</strong><br><span class="rp-small">{{ m.name }}</span></td>
-<td>{{ m.get_kind_display }}{% if m.kind == 'packaging' %} · {{ m.get_packaging_role_display }}
-<form method="post" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">{% csrf_token %}
-  <input type="hidden" name="action" value="material_role"><input type="hidden" name="material_id" value="{{ m.pk }}">
-  <select name="packaging_role" aria-label="Material purpose" style="min-width:130px;font-size:11px;padding:4px;border-radius:6px;border:1px solid #cbd5e1">
-    <option value="container" {% if m.packaging_role == 'container' %}selected{% endif %}>Jar / Pouch</option>
-    <option value="label" {% if m.packaging_role == 'label' %}selected{% endif %}>Label / Sticker</option>
-  </select><input name="admin_password" type="password" required placeholder="Admin password" style="width:105px;font-size:11px;padding:4px;border:1px solid #cbd5e1;border-radius:6px">
-  <button class="rp-btn outline" style="padding:5px 8px" type="submit">Set</button>
-</form>{% endif %}</td>
-<td><strong>{{ m.balance|floatformat:'-3' }} {{ m.unit }}</strong></td><td>Rs {{ m.stock_value|floatformat:2|intcomma }}</td><td>{% if m.is_low %}<span class="rp-pill low">Low stock</span>{% else %}<span class="rp-pill">Available</span>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="5">Create your first material above, e.g. Honey Jar 500g with cap.</td></tr>{% endfor %}
-</tbody></table></div></section>
+<section class="rp-card" id="rp-material-browser">
+  <div class="rp-browser-head">
+    <div><h3>Material Balances</h3><p class="tip">Search or filter your existing jars, pouches, labels and ingredients. All materials still use the same FIFO inventory and accounting records.</p></div>
+    <div class="rp-browser-stats" aria-label="Material inventory summary">
+      <span class="rp-browser-stat">Materials: <strong id="rp-m-total">{{ materials|length }}</strong></span>
+      <span class="rp-browser-stat">Total stock value: <strong id="rp-m-value">Calculating…</strong></span>
+      <span class="rp-browser-stat">Low stock: <strong id="rp-m-low">0</strong></span>
+    </div>
+  </div>
+  <div class="rp-material-controls">
+    <div class="rp-search-wrap"><label class="rp-small" for="rp-material-search">Find a material by name or SKU</label><input id="rp-material-search" type="search" placeholder="e.g. 250g pouch, Sidr, jar, label…" autocomplete="off"></div>
+  </div>
+  <div class="rp-material-filters" id="rp-material-filters" aria-label="Filter material inventory">
+    <button type="button" class="rp-material-filter" data-rp-filter="all" aria-pressed="true">All <span class="rp-filter-count" data-rp-count="all">0</span></button>
+    <button type="button" class="rp-material-filter" data-rp-filter="jars" aria-pressed="false">Jars / Bottles <span class="rp-filter-count" data-rp-count="jars">0</span></button>
+    <button type="button" class="rp-material-filter" data-rp-filter="pouches" aria-pressed="false">Pouches <span class="rp-filter-count" data-rp-count="pouches">0</span></button>
+    <button type="button" class="rp-material-filter" data-rp-filter="labels" aria-pressed="false">Labels <span class="rp-filter-count" data-rp-count="labels">0</span></button>
+    <button type="button" class="rp-material-filter" data-rp-filter="bulk" aria-pressed="false">Bulk Ingredients <span class="rp-filter-count" data-rp-count="bulk">0</span></button>
+    <button type="button" class="rp-material-filter" data-rp-filter="other" aria-pressed="false">Other Packaging <span class="rp-filter-count" data-rp-count="other">0</span></button>
+    <button type="button" class="rp-material-filter" data-rp-filter="low" aria-pressed="false">Low Stock <span class="rp-filter-count" data-rp-count="low">0</span></button>
+  </div>
+  <div class="rp-browser-actions">
+    <span class="rp-small">Quick create:</span>
+    <button type="button" class="rp-add-shortcut" data-rp-create="pouch">+ Pouch</button>
+    <button type="button" class="rp-add-shortcut" data-rp-create="jar">+ Jar / Bottle</button>
+    <button type="button" class="rp-add-shortcut" data-rp-create="label">+ Label</button>
+    <button type="button" class="rp-add-shortcut" data-rp-create="bulk">+ Bulk Ingredient</button>
+    <span class="rp-small">Shortcuts open the Create Material form; they do not record stock or payments.</span>
+  </div>
+  <div class="rp-table rp-material-table"><table><thead><tr><th>Material</th><th>Type / Purpose</th><th>Available</th><th>Stock Value</th><th>Warning</th></tr></thead><tbody id="rp-material-rows">
+  {% for m in materials %}<tr data-rp-material="1" data-rp-kind="{{ m.kind }}" data-rp-role="{{ m.packaging_role }}" data-rp-search="{{ m.code }} {{ m.name }}" data-rp-low="{% if m.is_low %}1{% else %}0{% endif %}" data-rp-value="{{ m.stock_value|unlocalize }}"><td><strong>{{ m.code }}</strong><br><span class="rp-small">{{ m.name }}</span></td>
+  <td>{{ m.get_kind_display }}{% if m.kind == 'packaging' %} · {{ m.get_packaging_role_display }}
+  <form method="post" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">{% csrf_token %}
+    <input type="hidden" name="action" value="material_role"><input type="hidden" name="material_id" value="{{ m.pk }}">
+    <select name="packaging_role" aria-label="Material purpose" style="min-width:130px;font-size:11px;padding:4px;border-radius:6px;border:1px solid #cbd5e1">
+      <option value="container" {% if m.packaging_role == 'container' %}selected{% endif %}>Jar / Pouch</option>
+      <option value="label" {% if m.packaging_role == 'label' %}selected{% endif %}>Label / Sticker</option>
+    </select><input name="admin_password" type="password" required placeholder="Admin password" style="width:105px;font-size:11px;padding:4px;border:1px solid #cbd5e1;border-radius:6px">
+    <button class="rp-btn outline" style="padding:5px 8px" type="submit">Set</button>
+  </form>{% endif %}</td>
+  <td><strong>{{ m.balance|floatformat:'-3' }} {{ m.unit }}</strong></td><td>Rs {{ m.stock_value|floatformat:2|intcomma }}</td><td>{% if m.is_low %}<span class="rp-pill low">Low stock</span>{% else %}<span class="rp-pill">Available</span>{% endif %}</td></tr>
+  {% empty %}<tr id="rp-empty-original"><td colspan="5">Create your first material above, e.g. Honey Jar 250g with cap or Aluminium Pouch 250g.</td></tr>{% endfor %}
+  <tr id="rp-material-no-matches" hidden><td colspan="5" style="padding:22px;text-align:center;color:#678397">No materials match your search or selected filter.</td></tr>
+  </tbody></table></div>
+  <div class="rp-pager" id="rp-material-pagination">
+    <span id="rp-material-showing" class="rp-small" aria-live="polite">Loading material list…</span>
+    <div style="display:flex;gap:8px;align-items:center"><button type="button" id="rp-material-prev">← Previous</button><span class="rp-small" id="rp-material-page">Page 1 of 1</span><button type="button" id="rp-material-next">Next →</button></div>
+  </div>
+</section>
 <div class="rp-grid">
 <section class="rp-card"><h3>Recent Material Receipts</h3><div class="rp-table"><table><thead><tr><th>When</th><th>Item / Supplier</th><th>Received</th><th>Cost</th><th>Method</th></tr></thead><tbody>{% for x in receipts %}<tr><td>{{ x.received_date|date:'d M Y' }}</td><td><strong>{{ x.material.code }}</strong><br>{{ x.supplier.name }}</td><td>{{ x.quantity_received|floatformat:'-3' }} {{ x.material.unit }}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td><td>{{ x.get_payment_method_display }}</td></tr>{% empty %}<tr><td colspan="5">No purchases yet.</td></tr>{% endfor %}</tbody></table></div></section>
 <section class="rp-card"><h3>Finished Production History</h3><div class="rp-table"><table><thead><tr><th>When</th><th>SKU / Lot</th><th>Units</th><th>Total Cost</th></tr></thead><tbody>{% for x in runs %}<tr><td>{{ x.packed_date|date:'d M Y' }}</td><td><strong>{{ x.product.sku }}</strong><br><span class="rp-small">{{ x.finished_lot.lot_code }}</span></td><td>{{ x.quantity }}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td colspan="4">No finished product packing recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
 </div>
-<script>(function(){const type=document.getElementById('rp-material-kind');const purpose=document.getElementById('rp-packaging-role');if(type&&purpose){function refresh(){purpose.style.display=type.value==='packaging'?'':'none';}type.addEventListener('change',refresh);refresh();}})();</script>
+<script>
+(function () {
+  'use strict';
+  const type = document.getElementById('rp-material-kind');
+  const purpose = document.getElementById('rp-packaging-role');
+  function refreshPurpose() {
+    if (type && purpose) purpose.style.display = type.value === 'packaging' ? '' : 'none';
+  }
+  if (type && purpose) { type.addEventListener('change', refreshPurpose); refreshPurpose(); }
+
+  const rows = Array.from(document.querySelectorAll('#rp-material-rows tr[data-rp-material]'));
+  const search = document.getElementById('rp-material-search');
+  const tabs = Array.from(document.querySelectorAll('#rp-material-filters [data-rp-filter]'));
+  const pagePrev = document.getElementById('rp-material-prev');
+  const pageNext = document.getElementById('rp-material-next');
+  const pageLabel = document.getElementById('rp-material-page');
+  const showingLabel = document.getElementById('rp-material-showing');
+  const noMatches = document.getElementById('rp-material-no-matches');
+  const originalEmpty = document.getElementById('rp-empty-original');
+  const pageSize = 10;
+  let selected = 'all';
+  let page = 1;
+
+  function category(row) {
+    if (row.dataset.rpKind === 'ingredient') return 'bulk';
+    if (row.dataset.rpRole === 'label') return 'labels';
+    const name = (row.dataset.rpSearch || '').toLowerCase();
+    if (/pouch|sachet|packet|bag\b|foil pack/.test(name)) return 'pouches';
+    if (/jar|bottle|tub|flask/.test(name)) return 'jars';
+    return 'other';
+  }
+  function amount(row) {
+    const raw = row.dataset.rpValue || '0';
+    const n = Number(raw.replace(/,/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  }
+  function updateCounts() {
+    const counts = { all: rows.length, jars: 0, pouches: 0, labels: 0, bulk: 0, other: 0, low: 0 };
+    let totalValue = 0;
+    rows.forEach(row => {
+      const group = category(row);
+      row.dataset.rpCategory = group;
+      counts[group] += 1;
+      if (row.dataset.rpLow === '1') counts.low += 1;
+      totalValue += amount(row);
+    });
+    Object.keys(counts).forEach(k => {
+      const el = document.querySelector('[data-rp-count="' + k + '"]');
+      if (el) el.textContent = String(counts[k]);
+    });
+    document.getElementById('rp-m-total').textContent = String(counts.all);
+    document.getElementById('rp-m-low').textContent = String(counts.low);
+    document.getElementById('rp-m-value').textContent = 'Rs ' + totalValue.toLocaleString('en-PK', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function render() {
+    const query = (search ? search.value : '').trim().toLowerCase();
+    const filtered = rows.filter(row =>
+      (selected === 'all' || (selected === 'low' ? row.dataset.rpLow === '1' : row.dataset.rpCategory === selected)) &&
+      (row.dataset.rpSearch || '').toLowerCase().includes(query)
+    );
+    const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+    page = Math.max(1, Math.min(page, pageCount));
+    rows.forEach(row => { row.hidden = true; });
+    filtered.slice((page - 1) * pageSize, page * pageSize).forEach(row => { row.hidden = false; });
+    if (noMatches) noMatches.hidden = filtered.length !== 0 || rows.length === 0;
+    if (originalEmpty) originalEmpty.hidden = rows.length !== 0;
+    if (pagePrev) pagePrev.disabled = page <= 1;
+    if (pageNext) pageNext.disabled = page >= pageCount;
+    if (pageLabel) pageLabel.textContent = 'Page ' + page + ' of ' + pageCount;
+    const start = filtered.length === 0 ? 0 : (page - 1) * pageSize + 1;
+    const end = Math.min(page * pageSize, filtered.length);
+    if (showingLabel) showingLabel.textContent = 'Showing ' + start + '–' + end + ' of ' + filtered.length + ' matching materials';
+    tabs.forEach(tab => { tab.setAttribute('aria-pressed', String(tab.dataset.rpFilter === selected)); });
+  }
+  if (search) search.addEventListener('input', () => { page = 1; render(); });
+  tabs.forEach(tab => tab.addEventListener('click', () => { selected = tab.dataset.rpFilter; page = 1; render(); }));
+  if (pagePrev) pagePrev.addEventListener('click', () => { if (page > 1) { page--; render(); } });
+  if (pageNext) pageNext.addEventListener('click', () => { page++; render(); });
+  updateCounts();
+  render();
+
+  const createForm = document.getElementById('rp-material-create-form');
+  document.querySelectorAll('[data-rp-create]').forEach(shortcut => shortcut.addEventListener('click', () => {
+    if (!createForm) return;
+    const desired = shortcut.dataset.rpCreate;
+    const role = createForm.querySelector('[name="packaging_role"]');
+    const unit = createForm.querySelector('[name="unit"]');
+    if (type) type.value = desired === 'bulk' ? 'ingredient' : 'packaging';
+    if (role) role.value = desired === 'label' ? 'label' : 'container';
+    if (unit) unit.value = desired === 'bulk' ? 'g' : 'each';
+    refreshPurpose();
+    createForm.scrollIntoView({behavior:'smooth', block:'start'});
+    const sku = createForm.querySelector('[name="code"]');
+    if (sku) sku.focus({preventScroll:true});
+  }));
+})();
+</script>
 {% endblock %}
