@@ -17,6 +17,8 @@ class EggPOSSupplierReturn(models.Model):
         ("excess", "Excess purchase"),
         ("other", "Other agreed supplier return"),
     ]
+    # Match the BigAutoField primary keys already created by migration 0102.
+    id = models.BigAutoField(primary_key=True)
     token = models.UUIDField(unique=True, default=uuid4, editable=False)
     lot = models.ForeignKey("api.EggPOSInventoryLot", related_name="supplier_returns", on_delete=models.PROTECT)
     purchase = models.ForeignKey("api.EggPOSPurchase", related_name="supplier_returns", on_delete=models.PROTECT)
@@ -52,6 +54,8 @@ class EggPOSSupplierReturn(models.Model):
 
 class EggPOSSupplierReturnRefund(models.Model):
     PAYMENT = [("cash", "Main Cash"), ("bank_transfer", "Bank / Digital")]
+    # Match the BigAutoField primary keys already created by migration 0102.
+    id = models.BigAutoField(primary_key=True)
     token = models.UUIDField(unique=True, default=uuid4, editable=False)
     supplier_return = models.ForeignKey(EggPOSSupplierReturn, related_name="refunds", on_delete=models.PROTECT)
     refund_date = models.DateField(default=timezone.localdate)

@@ -40,6 +40,12 @@ class EggPOSManualPrebooking(models.Model):
     delivery_time_from = models.TimeField(null=True, blank=True)
     delivery_time_to = models.TimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    # Online combined-cart quotation only. No payment, stock reservation or journal.
+    online_delivery_address = models.TextField(blank=True, default='')
+    online_delivery_zone = models.ForeignKey('api.OnlineDeliveryZone', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='online_prebooking_requests')
+    online_delivery_fee_quote = models.DecimalField(max_digits=10, decimal_places=2,
+        null=True, blank=True)
     status = models.CharField(max_length=24, choices=STATUSES, default="awaiting_stock", db_index=True)
     stock_arrived_at = models.DateTimeField(null=True, blank=True)
     reconfirmed_at = models.DateTimeField(null=True, blank=True)
@@ -122,6 +128,9 @@ class EggPOSManualPrebookingLine(models.Model):
     # The agreed/quoted unit rate is a snapshot, NOT a POS invoice selling price.
     quoted_unit_price = models.DecimalField(max_digits=10, decimal_places=2,
                                             null=True, blank=True)
+    # Original online listing/pack for traceability; manual bookings leave this empty.
+    online_offer = models.ForeignKey('api.OnlineOffer', on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name='prebooking_lines')
 
     class Meta:
         ordering = ("id",)

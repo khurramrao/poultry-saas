@@ -1,0 +1,18 @@
+{% extends 'api/online_base.html' %}{% load humanize %}
+{% block page_title %}Pre-Booking {{ booking.booking_number }} · RayNoor{% endblock %}
+{% block body %}
+<div class="w420" style="max-width:760px;margin:24px auto"><div class="card">
+  <div class="eyebrow">RayNoor Organic Farms</div>
+  <h1 style="margin:7px 0 12px;color:#12432e">We've received your request</h1>
+  <div class="shop-minimum-note"><strong>{{ booking.booking_number }}</strong> · Awaiting stock and customer reconfirmation. <strong>No payment or stock hold has been made.</strong></div>
+  <h2 style="font-size:19px">Your products</h2>
+  {% for line in booking.lines.all %}
+    <div class="summary-row"><span>{{ line.product.name }} · {{ line.quantity }} × {{ line.get_unit_display }}</span><b>Rs {{ line.quoted_line_total|floatformat:0|intcomma }}</b></div>
+  {% endfor %}
+  <div class="summary-row"><strong>Quoted products</strong><strong>Rs {{ booking.quoted_items_total|floatformat:0|intcomma }}</strong></div>
+  <div class="summary-row"><span>One delivery charge (estimate)</span><b>Rs {{ booking.online_delivery_fee_quote|floatformat:0|intcomma }}</b></div>
+  <p class="muted small">Delivery zone: {{ booking.delivery_area }} · {{ booking.online_delivery_address }}</p>
+  <p class="muted small">Our team will call you to agree the delivery date and time after checking stock. Your request is not a confirmed order. Please save your booking number.</p>
+  <a class="button" href="{% url 'raynoor_store' %}" style="display:block;text-align:center">Return to Shop</a>
+</div></div>
+{% endblock %}

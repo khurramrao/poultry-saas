@@ -37,6 +37,8 @@ ACCOUNT_SPECS = {
     "1100": ("Accounts Receivable - Customers", "asset", "debit"),
     "1150": ("Staff Commission Advances", "asset", "debit"),
     "1200": ("Retail Inventory", "asset", "debit"),
+    "1210": ("Packing Materials Inventory", "asset", "debit"),
+    "1220": ("Bulk Ingredients Inventory", "asset", "debit"),
     "2000": ("Accounts Payable - Suppliers", "liability", "credit"),
     "2010": ("Due to RayNoor Egg Production", "liability", "credit"),
     "2020": ("Staff Reimbursements Payable", "liability", "credit"),

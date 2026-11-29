@@ -425,6 +425,22 @@ def products(request):
                 source.save(update_fields=['selling_product'])
                 messages.success(request, f'{source.sku} source SKU mapping updated.')
                 return redirect('egg_pos_products')
+            if request.POST.get('action') in ('set_container', 'set_packaging'):
+                from api.services.retail_packaging import set_product_packaging
+                product = EggPOSProduct.objects.get(pk=int(request.POST['product_id']))
+                selected = (request.POST.get('container_material_id') or '').strip()
+                label = (request.POST.get('label_material_id') or '').strip()
+                if request.POST.get('action') == 'set_container' and 'label_material_id' not in request.POST:
+                    # Support an old open browser tab without unexpectedly clearing its label.
+                    recipe = getattr(product, 'retail_packing_recipe', None)
+                    label = str(recipe.primary_label_material_id or '') if recipe else ''
+                set_product_packaging(
+                    product_id=product.pk,
+                    container_material_id=int(selected) if selected else None,
+                    label_material_id=int(label) if label else None,
+                )
+                messages.success(request, f'Jar / pouch and label updated for {product.name}. No stock was deducted.')
+                return redirect('egg_pos_products')
             name = (request.POST.get("name") or "").strip()
             sku = (request.POST.get("sku") or "").strip().upper()
             if not name or not sku:
@@ -446,24 +462,45 @@ def products(request):
             low_stock = int(request.POST.get("low_stock_eggs") or (100 if category == 'egg' else 5))
             if low_stock < 0:
                 raise ValueError("Low stock level cannot be negative.")
-            EggPOSProduct.objects.create(
-                name=name,
-                sku=sku,
-                category=category,
-                selling_product=primary,
-                weight_grams=weight,
-                default_sale_price=price,
-                low_stock_eggs=low_stock,
-                notes=(request.POST.get("notes") or "").strip(),
-            )
+            # Product creation and its packaging assignment succeed or roll back together.
+            with transaction.atomic():
+                product = EggPOSProduct.objects.create(
+                    name=name,
+                    sku=sku,
+                    category=category,
+                    selling_product=primary,
+                    weight_grams=weight,
+                    default_sale_price=price,
+                    low_stock_eggs=low_stock,
+                    notes=(request.POST.get("notes") or "").strip(),
+                )
+                selected = (request.POST.get('container_material_id') or '').strip()
+                label = (request.POST.get('label_material_id') or '').strip()
+                if selected or label:
+                    from api.services.retail_packaging import set_product_packaging
+                    set_product_packaging(
+                        product_id=product.pk,
+                        container_material_id=int(selected) if selected else None,
+                        label_material_id=int(label) if label else None,
+                    )
             messages.success(request, f"{name} added to Egg POS products.")
             return redirect("egg_pos_products")
         except Exception as error:
             messages.error(request, str(error))
 
+    from api.models.retail_packaging import RetailInputMaterial
     return render(request, "api/egg_pos_products.html", {
-        "products": EggPOSProduct.objects.all().order_by("name"),
+        "products": EggPOSProduct.objects.all().select_related(
+            'retail_packing_recipe__primary_packaging_material',
+            'retail_packing_recipe__primary_label_material',
+        ).order_by("name"),
         "primary_products": EggPOSProduct.objects.filter(selling_product__isnull=True).order_by('name'),
+        "packaging_options": list(RetailInputMaterial.objects.filter(
+            kind='packaging', packaging_role='container', unit='each', is_active=True,
+        ).order_by('name')),
+        "label_options": list(RetailInputMaterial.objects.filter(
+            kind='packaging', packaging_role='label', unit='each', is_active=True,
+        ).order_by('name')),
     })
 
 

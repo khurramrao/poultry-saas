@@ -11,7 +11,7 @@
 </style>
 
 <div class="inv-hero">
-  <div><h2><i class="fa-solid fa-boxes-stacked"></i> RayNoor Retail Inventory</h2><p>Eggs are counted individually; desi ghee and honey are counted as sealed jars. Every SKU has its own FIFO purchase lots.</p></div>
+  <div><h2><i class="fa-solid fa-boxes-stacked"></i> RayNoor Retail Inventory</h2><p>Eggs are counted individually; desi ghee and honey are counted as sealed jars. Every SKU has its own FIFO purchase lots.</p>{% if can_manage_pos %}<p style="margin-top:8px"><a href="{% url 'egg_pos_packing' %}" class="ep-btn" style="display:inline-flex"><i class="fa-solid fa-box"></i> Packing Materials &amp; Production</a></p>{% endif %}</div>
   {% if can_manage_pos %}<div class="inv-actions"><a class="ep-btn primary" href="{% url 'egg_pos_add_purchase' %}"><i class="fa-solid fa-plus"></i> Stock In</a><a class="ep-btn" href="{% url 'egg_pos_purchase_list' %}"><i class="fa-solid fa-receipt"></i> Purchase History</a> <a class="ep-btn" href="{% url 'egg_pos_purchase_returns' %}"><i class="fa-solid fa-rotate-left"></i> Supplier Returns</a><a class="ep-btn" href="{% url 'egg_pos_wastage' %}"><i class="fa-solid fa-box-open"></i> Damage / Wastage</a></div>{% endif %}
 </div>
 
@@ -51,6 +51,8 @@
   <div class="inv-note">{% if row.source_reservation %}Packed-order SKU holds{% else %}Online orders reserved{% endif %}: <strong>{{ row.online_reserved|intcomma }}</strong> {{ row.product.stock_unit_plural }} · {% if row.source_reservation %}Remaining after fixed SKU holds{% else %}Available to sell now{% endif %}: <strong>{{ row.free_stock|intcomma }}</strong> {{ row.product.stock_unit_plural }}. {% if row.source_reservation %}Unpacked online orders additionally reserve quantity at the combined selling-product level shown above.{% endif %} Physical stock is not deducted until delivery.</div>
   {% if row.product.is_egg %}<div class="inv-note">Dozen, tray and crate are alternative views of the same physical egg stock (12 / 30 / 360 eggs). They are not additional stock.</div>{% endif %}
   <div class="inv-note" style="color:#9b551c">Expiry-held stock: <strong>{{ row.expired_stock|intcomma }} {{ row.product.stock_unit_plural }}</strong> · Not included in sellable stock. Check expiry and physical condition before sale.</div>
+
+  {% if not row.product.is_egg %}<div class="inv-note" style="color:#29684d">Locally packed finished goods are included in the sellable stock total and shown in FIFO lots below; they are not counted as new supplier purchases.</div>{% endif %}
 
   <div class="inv-split">
     <div><small>RayNoor Farm</small><strong>{{ row.farm_stock|intcomma }} {{ row.product.stock_unit_plural }}</strong></div>

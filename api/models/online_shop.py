@@ -188,3 +188,29 @@ class OnlineOrderEvent(models.Model):
 
     class Meta:
         ordering = ('-created_at','-id')
+
+
+class OnlineRetailPasswordReset(models.Model):
+    """Customer recovery requests; tokens are never saved in plaintext."""
+    PENDING = 'pending'
+    ISSUED = 'issued'
+    USED = 'used'
+    REVOKED = 'revoked'
+    STATUS_CHOICES = [
+        (PENDING, 'Awaiting verification'),
+        (ISSUED, 'Reset link sent'),
+        (USED, 'Password reset completed'),
+        (REVOKED, 'Revoked'),
+    ]
+    account = models.ForeignKey(OnlineRetailAccount, on_delete=models.CASCADE, related_name='password_reset_requests')
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=PENDING)
+    token_hash = models.CharField(max_length=64, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    issued_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+        indexes = [models.Index(fields=['account', 'status'], name='retail_reset_acct_status_idx')]

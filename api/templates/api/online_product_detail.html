@@ -108,7 +108,7 @@
         <label for="pd-count">{% if offer.pack_size == 30 %}Number of trays{% else %}Number of packs{% endif %}</label>
         <div class="pd-qty-controls">
           <button type="button" class="pd-qty-button" id="pd-qty-minus" aria-label="Decrease quantity" {% if not stock_packs %}disabled{% endif %}>−</button>
-          <input type="number" min="1" max="{{ stock_packs }}" step="1" inputmode="numeric" id="pd-count" name="count" value="{{ selected_packs|default:1 }}" required {% if not stock_packs %}disabled{% endif %}>
+          <input type="number" min="1" max="{% if offer.prebooking_enabled %}24{% else %}{{ stock_packs }}{% endif %}" step="1" inputmode="numeric" id="pd-count" name="count" value="{{ selected_packs|default:1 }}" required {% if not stock_packs %}disabled{% endif %}>
           <button type="button" class="pd-qty-button" id="pd-qty-plus" aria-label="Increase quantity" {% if not stock_packs %}disabled{% endif %}>+</button>
         </div>
       </div>
@@ -117,7 +117,12 @@
     </form>
     {% elif offer.prebooking_enabled %}
     <div style="background:#fff8e9;border:1px solid #ead5a7;padding:13px 15px;border-radius:12px;margin:14px 0;color:#73551e;font-size:13px">This pack is currently out of stock. Send a request and our team will confirm availability, price and delivery.</div>
-    <a class="button" href="{% url 'raynoor_online_prebooking' offer_id=offer.pk %}" style="display:block;text-align:center;background:#96722e;text-decoration:none;padding:15px">Pre-Book Now →</a>
+    <form method="post" action="{% url 'raynoor_cart_update' %}">{% csrf_token %}
+      <input type="hidden" name="offer_id" value="{{ offer.id }}">
+      <div class="field"><label for="pb-detail-count">Packs to request</label><input id="pb-detail-count" type="number" name="count" min="1" max="24" value="1" required></div>
+      <button class="button" type="submit" style="width:100%;background:#96722e;border-color:#96722e;min-height:49px">Add to Cart · Pre-Book</button>
+    </form>
+    <p class="small muted">You can add available ghee or other products and request one delivery. <a class="muted-link" href="{% url 'raynoor_online_prebooking' offer_id=offer.pk %}">Book only this item</a>.</p>
     {% else %}
     <div class="notice">This pack is currently unavailable for sale or pre-booking.</div>
     {% endif %}

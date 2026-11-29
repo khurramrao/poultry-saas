@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.db.models import Sum
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
@@ -177,6 +178,13 @@ def _record(request):
                 raise ValueError("Only bookings not yet reconfirmed can be edited.")
             customer = _linked_customer(request, existing=booking)
             fields, lines = _validate(request.POST)
+            if booking.channel == 'online':
+                # Protect website attribution and the phone-agreed schedule.
+                # Use the dedicated audited Schedule action to change date/times.
+                fields['channel'] = 'online'
+                fields['expected_date'] = booking.expected_date
+                fields['delivery_time_from'] = booking.delivery_time_from
+                fields['delivery_time_to'] = booking.delivery_time_to
             if customer:
                 fields.update(customer=customer, customer_name=customer.name, customer_phone=customer.phone)
             previous = (f"Name: {booking.customer_name}; phone: {booking.customer_phone}; "
@@ -185,15 +193,62 @@ def _record(request):
                         "; ".join(f"{l.product_id} x{l.quantity} {l.unit} "
                                   f"@ {l.quoted_unit_price if l.quoted_unit_price is not None else 'unpriced'}"
                                   for l in booking.lines.all()))
+            # Carry the original OnlineOffer link forward when staff has not changed
+            # that line. It identifies the exact published website pack.
+            original_offers = {}
+            if booking.channel == 'online':
+                for earlier in booking.lines.all():
+                    key = (earlier.product_id, earlier.quantity, earlier.unit,
+                           earlier.quoted_unit_price)
+                    original_offers.setdefault(key, []).append(earlier.online_offer_id)
             for field, value in fields.items():
                 setattr(booking, field, value)
             booking.save(update_fields=[*fields, "updated_at"])
             booking.lines.all().delete()
-            Line.objects.bulk_create([Line(booking=booking, product_id=pid,
-                                           quantity=q, unit=unit, quoted_unit_price=rate)
-                                           for pid, q, unit, rate in lines])
+            replacement_lines = []
+            for pid, q, unit, rate in lines:
+                ids = original_offers.get((pid, q, unit, rate), [])
+                replacement_lines.append(Line(booking=booking, product_id=pid,
+                    quantity=q, unit=unit, quoted_unit_price=rate,
+                    online_offer_id=ids.pop(0) if ids else None))
+            Line.objects.bulk_create(replacement_lines)
             _log(booking, "edited", request.user, "Earlier details: " + previous)
             messages.success(request, f"Updated {booking.booking_number}; edit saved to audit history.")
+        elif action == "schedule_delivery":
+            # Customer-submitted website requests have NO customer-selected date.
+            # Staff records the schedule only after speaking with the customer.
+            if booking.channel != "online":
+                raise ValueError("Use Edit Details for the schedule on manual bookings.")
+            if booking.status not in ("awaiting_stock", "contact_customer"):
+                raise ValueError("Only pending website bookings may be scheduled here.")
+            if request.POST.get("customer_contacted") != "yes":
+                raise ValueError("Confirm that staff contacted the customer and agreed the delivery window.")
+            raw_day = (request.POST.get("expected_date") or "").strip()
+            raw_from = (request.POST.get("delivery_time_from") or "").strip()
+            raw_to = (request.POST.get("delivery_time_to") or "").strip()
+            if not (raw_day and raw_from and raw_to):
+                raise ValueError("Enter an agreed date, start time and end time.")
+            try:
+                day = date.fromisoformat(raw_day)
+                start_time = datetime.strptime(raw_from, "%H:%M").time()
+                end_time = datetime.strptime(raw_to, "%H:%M").time()
+            except ValueError:
+                raise ValueError("Enter a valid date and 24-hour delivery times.")
+            if day < timezone.localdate():
+                raise ValueError("Delivery date cannot be in the past.")
+            if start_time >= end_time:
+                raise ValueError("Delivery end time must be later than the start time.")
+            old = (f"{booking.expected_date or 'unset'} "
+                   f"{booking.delivery_window_display or 'no time'}")
+            booking.expected_date = day
+            booking.delivery_time_from = start_time
+            booking.delivery_time_to = end_time
+            booking.save(update_fields=["expected_date", "delivery_time_from", "delivery_time_to", "updated_at"])
+            _log(booking, "scheduled", request.user,
+                 f"Staff agreed schedule by phone: {old} -> {day} {raw_from}-{raw_to}. "
+                 "Stock and order remain unconfirmed.")
+            messages.success(request,
+                f"Schedule saved for {booking.booking_number}. Review and send the WhatsApp pre-booking details.")
         elif action == "stock_arrived":
             if booking.status != "awaiting_stock":
                 raise ValueError("Only awaiting-stock bookings can be marked stock arrived.")
@@ -208,6 +263,10 @@ def _record(request):
                 raise ValueError("Mark stock as arrived first; reconfirmation cannot be skipped.")
             if request.POST.get("customer_said_yes") != "yes":
                 raise ValueError("Confirm that you contacted the customer and they accepted the order.")
+            if booking.channel == 'online' and not (
+                booking.expected_date and booking.delivery_time_from and booking.delivery_time_to
+            ):
+                raise ValueError('Set and save the agreed delivery date and time before reconfirming this website booking.')
             confirm_channel = (request.POST.get("reconfirmation_channel") or "").strip()
             if confirm_channel not in dict(CHANNELS):
                 raise ValueError("Select how the customer reconfirmed.")
@@ -303,8 +362,13 @@ def _channel_performance(request):
 def _context(request, edit_id=None):
     status = (request.GET.get("status") or "active").strip()
     search = (request.GET.get("q") or "").strip()[:80]
+    source_filter = (request.GET.get('source') or 'all').strip()
+    if source_filter not in dict(CHANNELS):
+        source_filter = 'all'
     qs = Booking.objects.prefetch_related("lines__product", "events__actor").select_related("created_by")
     today = timezone.localdate()
+    if source_filter != 'all':
+        qs = qs.filter(channel=source_filter)
     if status == "active":
         qs = qs.exclude(status__in=["completed", "cancelled"])
     elif status == "due_today":
@@ -387,13 +451,17 @@ def _context(request, edit_id=None):
     )
     # Dates and badges are computed from real booking due dates, not assumed stock availability.
     for booking in bookings:
-        booking.whatsapp_confirmation = build_prebooking_whatsapp(booking)
+        booking.online_schedule_ready = bool(booking.expected_date and
+            booking.delivery_time_from and booking.delivery_time_to)
+        # Website bookings are only messaged after staff records the agreed schedule.
+        booking.whatsapp_confirmation = (build_prebooking_whatsapp(booking)
+            if booking.channel != 'online' or booking.online_schedule_ready else None)
         booking.is_due_today = bool(booking.expected_date == today and
                                     booking.status not in ("completed", "cancelled"))
         booking.is_overdue = bool(booking.expected_date and booking.expected_date < today and
                                   booking.status not in ("completed", "cancelled"))
     return dict(bookings=bookings, products=products, channels=CHANNELS, units=UNITS,
-                statuses=STATUSES, active_status=status, search=search, today=today,
+                statuses=STATUSES, active_status=status, source_filter=source_filter, search=search, today=today,
                 form=form, line_rows=lines, request_token=token, edit_booking=edit_booking,
                 selected_customer=selected_customer,
                 report_month=report_month, channel_rows=channel_rows, channel_total=channel_total,
@@ -412,7 +480,23 @@ def manual_prebookings(request):
             messages.error(request, str(exc))
             if request.POST.get('action') in ('create', 'update'):
                 return render(request, 'api/egg_pos_manual_prebookings.html', _context(request))
+            # Use Post/Redirect/Get for action failures as well as successes.
+            # This preserves the error message while avoiding duplicate actions
+            # when staff refresh the page, and keeps the failed booking visible.
+            if request.POST.get('action') == 'schedule_delivery':
+                try:
+                    bid = int(request.POST.get('booking_id') or 0)
+                except (TypeError, ValueError):
+                    bid = 0
+                if bid > 0:
+                    path = reverse('egg_pos_manual_prebookings')
+                    return redirect(f'{path}?status=active&source=online&q=RNPRE-{bid:06d}#booking-{bid}')
+            return redirect('egg_pos_manual_prebookings')
         else:
+            if request.POST.get('action') == 'schedule_delivery':
+                bid = int(request.POST['booking_id'])
+                path = reverse('egg_pos_manual_prebookings')
+                return redirect(f'{path}?status=active&source=online&q=RNPRE-{bid:06d}#booking-{bid}')
             return redirect('egg_pos_manual_prebookings')
     edit_id = request.GET.get('edit') or None
     return render(request, 'api/egg_pos_manual_prebookings.html', _context(request, edit_id=edit_id))

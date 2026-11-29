@@ -3,7 +3,7 @@
 <div class="ep-grid-2">
 <section class="ep-panel"><div class="ep-panel-head">Add RayNoor Retail Product</div>
 <form class="ep-panel-body" method="post">{% csrf_token %}
-<p class="ep-help" style="font-size:12px">Eggs remain sold individually or in trays. Ghee and honey are bought and sold as <strong>finished, sealed jars</strong>. Make a separate SKU for every jar size (e.g. GHEE-COW-500 and GHEE-COW-1000).</p>
+<p class="ep-help" style="font-size:12px">Create each honey flavour once. Your four honey flavours can use the <b>same jar with cap</b>, but choose <b>different labels</b> if needed. Link packaging now; its cost and quantity move only when you record finished packing.</p>
 <div class="ep-form-grid">
 <div class="ep-field"><label>Category</label><select class="ep-select" name="category" id="product-category"><option value="egg">🥚 Eggs</option><option value="ghee">🫙 Desi Ghee</option><option value="honey">🍯 Honey</option></select></div>
 <div class="ep-field"><label>Product Name</label><input class="ep-input" name="name" placeholder="e.g. RayNoor Cow Desi Ghee 500g" required maxlength="120"></div>
@@ -12,13 +12,49 @@
 <div class="ep-field"><label id="price-label">Default Sale Price / Egg</label><input class="ep-input" type="number" step="0.01" min="0" name="default_sale_price" value="0"></div>
 <div class="ep-field"><label id="low-stock-label">Low Stock Alert (eggs)</label><input class="ep-input" type="number" min="0" name="low_stock_eggs" id="low-stock-field" value="100"></div>
 </div>
+<div class="ep-field" style="margin-top:12px" id="packaging-create-group">
+  <label>Jar / Pouch for this product (optional)</label>
+  <select class="ep-select" name="container_material_id" id="packaging-select">
+    <option value="">Already packed / No packaging stock to deduct</option>
+    {% for m in packaging_options %}<option value="{{ m.pk }}">{{ m.name }} — {{ m.code }} (1 complete set per unit)</option>{% endfor %}
+  </select>
+  <div class="ep-help">Choose the physical jar-with-cap or pouch you will use. The same packaging can be selected for every honey flavour. Packaging is deducted <b>only when you record finished packing</b>, never when you create the product.</div>
+  {% if not packaging_options %}<div class="ep-help"><b>No jars/pouches recorded yet.</b> <a href="{% url 'egg_pos_packing' %}">Add jar-with-cap stock here</a>, then come back.</div>{% endif %}
+</div>
+<div class="ep-field" style="margin-top:12px" id="label-create-group">
+  <label>Label / Sticker for this product (optional)</label>
+  <select class="ep-select" name="label_material_id" id="label-select">
+    <option value="">No separate label / Already printed packaging</option>
+    {% for m in label_options %}<option value="{{ m.pk }}">{{ m.name }} — {{ m.code }} (1 label per unit)</option>{% endfor %}
+  </select>
+  <div class="ep-help">The same label can be shared by several products, or each honey flavour can use a different label. Printed pouches that need no label: choose <b>No separate label</b>.</div>
+  {% if not label_options %}<div class="ep-help">To add labels, go to <a href="{% url 'egg_pos_packing' %}">Packing Materials</a> and select <b>Label / Sticker</b> as the packaging purpose.</div>{% endif %}
+</div>
 <div class="ep-field" style="margin-top:12px" id="egg-selling-group"><label>Selling product group (eggs only, optional)</label><select name="selling_product" class="ep-select"><option value="">Standalone / Primary selling product</option>{% for primary in primary_products %}{% if primary.category == 'egg' %}<option value="{{ primary.pk }}">Source SKU for {{ primary.name }} ({{ primary.sku }})</option>{% endif %}{% endfor %}</select><div class="ep-help">Only combine eggs of matching quality, size and labeling. Never combine ghee and honey under an egg SKU.</div></div>
 <div class="ep-field" style="margin-top:12px"><label>Notes / source details</label><textarea class="ep-textarea" name="notes" placeholder="Optional: supplier, net weight or product details"></textarea></div>
 <button class="ep-btn primary" style="margin-top:10px" type="submit">Create Product</button>
 </form></section>
-<section class="ep-panel"><div class="ep-panel-head">Product Master (existing SKUs preserved)</div><div class="ep-table-wrap"><table class="ep-table"><thead><tr><th>SKU</th><th>Category</th><th>Product</th><th>Size</th><th>Price / Unit</th><th>Low Stock</th><th>Selling Group</th></tr></thead><tbody>
+<section class="ep-panel"><div class="ep-panel-head">Product Master (existing SKUs preserved)</div><div class="ep-table-wrap"><table class="ep-table"><thead><tr><th>SKU</th><th>Category</th><th>Product</th><th>Size</th><th>Price / Unit</th><th>Low Stock</th><th>Selling Group</th><th>Jar / Pouch and Label / Sticker</th></tr></thead><tbody>
 {% for p in products %}<tr><td><b>{{ p.sku }}</b></td><td>{{ p.get_category_display }}</td><td>{{ p.name }}</td><td>{{ p.size_label|default:'—' }}</td><td>Rs {{ p.default_sale_price }}</td><td>{{ p.low_stock_eggs }} {{ p.stock_unit_plural }}</td>
-<td>{% if p.is_egg %}<form method="post" style="display:flex;gap:5px;align-items:center">{% csrf_token %}<input type="hidden" name="action" value="link_source"><input type="hidden" name="source_id" value="{{ p.pk }}"><select class="ep-select" name="selling_product" style="min-width:145px"><option value="">Standalone</option>{% for primary in primary_products %}{% if primary.pk != p.pk and primary.is_egg %}<option value="{{ primary.pk }}" {% if p.selling_product_id == primary.pk %}selected{% endif %}>{{ primary.sku }}</option>{% endif %}{% endfor %}</select><button type="submit" class="ep-btn">Save</button></form>{% else %}Standalone jar SKU{% endif %}</td></tr>
-{% empty %}<tr><td colspan="7">No products yet.</td></tr>{% endfor %}</tbody></table></div></section></div>
-<script>(function(){const cat=document.getElementById('product-category'),weight=document.getElementById('weight-label'),field=document.getElementById('weight-field'),price=document.getElementById('price-label'),low=document.getElementById('low-stock-label'),lowField=document.getElementById('low-stock-field'),group=document.getElementById('egg-selling-group');function update(){const egg=cat.value==='egg';weight.textContent=egg?'Egg Weight (grams)':'Sealed Jar Net Weight (grams)';field.placeholder=egg?'45':'500 or 1000';field.required=!egg;price.textContent=egg?'Default Sale Price / Egg':'Default Sale Price / Jar';low.textContent=egg?'Low Stock Alert (eggs)':'Low Stock Alert (jars)';lowField.value=egg?'100':'5';group.style.display=egg?'':'none';if(!egg)group.querySelector('select').value='';}cat.addEventListener('change',update);update();})();</script>
+<td>{% if p.is_egg %}<form method="post" style="display:flex;gap:5px;align-items:center">{% csrf_token %}<input type="hidden" name="action" value="link_source"><input type="hidden" name="source_id" value="{{ p.pk }}"><select class="ep-select" name="selling_product" style="min-width:145px"><option value="">Standalone</option>{% for primary in primary_products %}{% if primary.pk != p.pk and primary.is_egg %}<option value="{{ primary.pk }}" {% if p.selling_product_id == primary.pk %}selected{% endif %}>{{ primary.sku }}</option>{% endif %}{% endfor %}</select><button type="submit" class="ep-btn">Save</button></form>{% else %}Standalone jar SKU{% endif %}</td>
+<td>{% if p.is_egg %}—{% else %}
+<form method="post" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:220px">{% csrf_token %}
+  <input type="hidden" name="action" value="set_packaging">
+  <input type="hidden" name="product_id" value="{{ p.pk }}">
+  <select name="container_material_id" class="ep-select" style="min-width:175px;max-width:270px">
+    <option value="">Already packed / None</option>
+    {% for m in packaging_options %}
+      <option value="{{ m.pk }}" {% if p.retail_packing_recipe.primary_packaging_material_id == m.pk %}selected{% endif %}>{{ m.name }} ({{ m.code }})</option>
+    {% endfor %}
+  </select>
+  <select name="label_material_id" class="ep-select" aria-label="Label / Sticker" style="min-width:175px;max-width:270px">
+    <option value="">No separate label</option>
+    {% for m in label_options %}
+      <option value="{{ m.pk }}" {% if p.retail_packing_recipe.primary_label_material_id == m.pk %}selected{% endif %}>{{ m.name }} ({{ m.code }})</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="ep-btn">Save Both</button>
+</form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8">No products yet.</td></tr>{% endfor %}</tbody></table></div></section></div>
+<script>(function(){const cat=document.getElementById('product-category'),weight=document.getElementById('weight-label'),field=document.getElementById('weight-field'),price=document.getElementById('price-label'),low=document.getElementById('low-stock-label'),lowField=document.getElementById('low-stock-field'),group=document.getElementById('egg-selling-group'),packageGroup=document.getElementById('packaging-create-group'),packageField=document.getElementById('packaging-select'),labelGroup=document.getElementById('label-create-group'),labelField=document.getElementById('label-select');function update(){const egg=cat.value==='egg';weight.textContent=egg?'Egg Weight (grams)':'Sealed Jar Net Weight (grams)';field.placeholder=egg?'45':'500 or 1000';field.required=!egg;price.textContent=egg?'Default Sale Price / Egg':'Default Sale Price / Jar';low.textContent=egg?'Low Stock Alert (eggs)':'Low Stock Alert (jars)';lowField.value=egg?'100':'5';group.style.display=egg?'':'none';packageGroup.style.display=egg?'none':'';labelGroup.style.display=egg?'none':'';if(egg){packageField.value='';labelField.value='';}if(!egg)group.querySelector('select').value='';}cat.addEventListener('change',update);update();})();</script>
 {% endblock %}

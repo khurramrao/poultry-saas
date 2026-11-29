@@ -176,7 +176,7 @@ path(
 
 ]
 # Public Lahore-only egg store; retail accounts are independent from staff login.
-from api.views import online_shop
+from api.views import online_shop, online_password_reset
 urlpatterns += [
     path('shop/', online_shop.storefront, name='raynoor_store'),
     path('shop/product/<int:offer_id>/', online_shop.product_detail, name='raynoor_product_detail'),
@@ -186,10 +186,14 @@ urlpatterns += [
     path('shop/cart/', online_shop.cart, name='raynoor_cart'),
     path('shop/cart/update/', online_shop.cart_change, name='raynoor_cart_update'),
     path('shop/checkout/', online_shop.checkout, name='raynoor_checkout'),
+    path('shop/booking/<uuid:token>/', online_shop.combined_prebooking_receipt, name='raynoor_combined_prebooking_receipt'),
     path('shop/track/', online_shop.lookup_order_status, name='raynoor_order_lookup'),
     path('shop/order/<str:token>/', online_shop.tracking, name='raynoor_order_tracking'),
     path('shop/order/<str:token>/invoice/', online_shop.order_document, name='raynoor_order_document'),
     path('shop/sign-in/', online_shop.retail_login, name='raynoor_retail_login'),
+    path('shop/forgot-password/', online_password_reset.request_reset, name='raynoor_retail_forgot_password'),
+    path('shop/reset-password/<int:reset_id>/<str:token>/', online_password_reset.reset_password, name='raynoor_retail_reset_password'),
+    path('egg-pos/customer-password-resets/', online_password_reset.admin_requests, name='raynoor_admin_customer_resets'),
     path('shop/register/', online_shop.retail_register, name='raynoor_retail_register'),
     path('shop/sign-out/', online_shop.retail_logout, name='raynoor_retail_logout'),
     path('shop/my-orders/', online_shop.account_orders, name='raynoor_account'),
@@ -205,3 +209,7 @@ urlpatterns += [
     path("egg-pos/purchases/<int:purchase_id>/sku-transfer/", egg_pos_sku_transfer.purchase_sku_transfer, name="egg_pos_sku_transfer"),
     path("egg-pos/purchases/<int:purchase_id>/sku-transfer/<int:transfer_id>/reverse/", egg_pos_sku_transfer.reverse_purchase_sku_transfer, name="egg_pos_reverse_sku_transfer"),
 ]
+
+# RayNoor Packing & Materials Inventory
+from api.views import retail_packaging
+urlpatterns += [path('egg-pos/packing/', retail_packaging.packing_dashboard, name='egg_pos_packing')]

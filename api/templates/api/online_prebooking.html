@@ -35,7 +35,7 @@
         <div class="field"><label for="pb-phone">WhatsApp / Mobile *</label><input id="pb-phone" type="tel" name="customer_phone" value="{{ form.customer_phone }}" placeholder="03XXXXXXXXX" autocomplete="tel" maxlength="20" required></div>
         <div class="field"><label for="pb-area">Lahore delivery area *</label><input id="pb-area" name="delivery_area" value="{{ form.delivery_area }}" maxlength="180" placeholder="e.g. Johar Town" required></div>
         <div class="field"><label for="pb-quantity">Packs requested *</label><input id="pb-quantity" type="number" name="quantity" min="1" max="24" step="1" value="{{ form.quantity|default:'1' }}" required></div>
-        <div class="field"><label for="pb-date">Preferred delivery date (optional)</label><input id="pb-date" type="date" name="expected_date" value="{{ form.expected_date }}"><small>Preference only — not a delivery promise.</small></div>
+        <div class="field"><label>Delivery scheduling</label><p class="muted small" style="margin:8px 0">RayNoor staff will contact you to agree the delivery date and time after checking stock.</p></div>
         <div class="field"><label for="pb-notes">Note (optional)</label><input id="pb-notes" name="notes" maxlength="250" value="{{ form.notes }}" placeholder="Any packaging or delivery preference"></div>
       </div>
       <div class="prebook-terms">By submitting, you are requesting stock availability. <strong>There is no payment, stock reservation, or confirmed delivery at this stage.</strong> RayNoor will contact you to reconfirm the quantity, rate, and timing. A team member can send a WhatsApp receipt once your request is recorded.</div>

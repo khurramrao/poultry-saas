@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_http_methods, require_GET
 from api.models.online_shop import OnlineRetailAccount, OnlineOffer, OnlineOfferGalleryPhoto, OnlineDeliveryZone, OnlineOrder
+from api.services.retail_password_security import get_account as _secure_retail_account, start_session as _start_retail_session
 from api.forms_online_shop import OnlineOfferSetupForm, OnlineDeliveryZoneSetupForm
 from api.services.online_offer_images import prepare_offer_photo
 from api.models.egg_pos import EggPOSProduct
@@ -23,14 +24,14 @@ from api.models.egg_pos_prebooking import (
     EggPOSManualPrebooking, EggPOSManualPrebookingLine, EggPOSManualPrebookingEvent,
 )
 from api.services.online_shop import checkout_order, action_order, free_available, cash
+from api.services.online_combined_cart import inspect_cart
 
 
 PHONE = re.compile(r'^03\d{9}$')
 
 
 def _account(request):
-    pk = request.session.get('raynoor_retail_account')
-    return OnlineRetailAccount.objects.filter(pk=pk).first() if pk else None
+    return _secure_retail_account(request)
 
 
 def _context(request):
@@ -133,7 +134,7 @@ def online_prebooking(request, offer_id):
 
     initial = {
         'customer_name': '', 'customer_phone': '', 'delivery_area': '',
-        'expected_date': '', 'quantity': '1', 'notes': '',
+        'quantity': '1', 'notes': '',
         'request_token': str(uuid.uuid4()),
     }
     if request.method == 'GET':
@@ -163,15 +164,7 @@ def online_prebooking(request, offer_id):
             raise ValueError('Choose a valid whole-number quantity.')
         if not 1 <= qty <= 24:
             raise ValueError('Choose between 1 and 24 packs.')
-        requested_date = None
-        if data['expected_date']:
-            try:
-                requested_date = date.fromisoformat(data['expected_date'])
-            except ValueError:
-                raise ValueError('Enter a valid preferred delivery date.')
-            today = timezone.localdate()
-            if not today <= requested_date <= today + timedelta(days=90):
-                raise ValueError('Choose a preferred date within the next 90 days.')
+        # Website visitors cannot set delivery dates; staff agrees a schedule by phone.
         try:
             token = uuid.UUID(data['request_token'])
         except (ValueError, TypeError, AttributeError):
@@ -211,7 +204,7 @@ def online_prebooking(request, offer_id):
             booking = EggPOSManualPrebooking.objects.create(
                 request_token=token, customer_name=name, customer_phone=phone,
                 channel='online', delivery_area=data['delivery_area'],
-                expected_date=requested_date,
+                expected_date=None,
                 notes=(f'Online Store offer #{offer.pk}' +
                        (f' · Customer note: {data["notes"]}' if data['notes'] else '')),
                 status='awaiting_stock', created_by=None,
@@ -261,15 +254,19 @@ def cart_change(request):
     try:
         offer_id = int(request.POST.get('offer_id', ''))
         amount = int(request.POST.get('count', '1'))
-        if amount < 0 or amount > 24:
+        if not 0 <= amount <= 24:
             raise ValueError('Choose between 0 and 24 packs.')
-        if amount and not OnlineOffer.objects.filter(pk=offer_id, is_active=True, product__is_active=True).exists():
-            raise ValueError('That product is not available.')
+        offer = OnlineOffer.objects.filter(pk=offer_id, is_active=True,
+                                           product__is_active=True).select_related('product').first()
+        if not offer:
+            raise ValueError('This product is no longer available.')
+        if amount and not offer.prebooking_enabled and amount * offer.pack_size > free_available(offer.product_id):
+            raise ValueError('The requested quantity exceeds stock. Pre-booking is not open for this item.')
         if amount:
             cart[str(offer_id)] = amount
         else:
             cart.pop(str(offer_id), None)
-        if len(cart) > 20 or sum(cart.values()) > 60:
+        if len(cart) > 20 or sum(int(x) for x in cart.values()) > 60:
             raise ValueError('Please contact us for bulk orders.')
         request.session['raynoor_cart'] = cart
         request.session.modified = True
@@ -278,31 +275,34 @@ def cart_change(request):
     return redirect('raynoor_cart')
 
 
-def _cart_rows(request):
-    cart = request.session.get('raynoor_cart', {})
-    offered = {str(o.pk): o for o in OnlineOffer.objects.filter(pk__in=cart, is_active=True, product__is_active=True).select_related('product').defer('photo_data')}
-    rows = []
-    total = Decimal('0')
-    for offer_id, count in cart.items():
-        offer = offered.get(offer_id)
-        if offer and 0 < int(count) <= 24:
-            amount = cash(offer.price_per_pack * int(count))
-            rows.append({'offer':offer, 'count':int(count), 'amount':amount, 'eggs':offer.pack_size*int(count)})
-            total += amount
-    return rows, cash(total)
-
-
 def cart(request):
-    rows, subtotal = _cart_rows(request)
-    return render(request, 'api/online_cart.html', {**_context(request), 'rows':rows, 'subtotal':subtotal})
+    cart_data = request.session.get('raynoor_cart', {})
+    rows, subtotal, mixed, issue = inspect_cart(cart_data)
+    if not cart_data:
+        issue = ''
+    return render(request, 'api/online_cart.html', {
+        **_context(request), 'rows':rows, 'subtotal':subtotal,
+        'mixed_prebooking':mixed, 'cart_issue':issue,
+    })
+
+
+def _mixed_booking_token(request):
+    raw = request.session.get('raynoor_combined_cart_token')
+    try:
+        token = uuid.UUID(str(raw))
+    except (ValueError, TypeError, AttributeError):
+        token = uuid.uuid4()
+        request.session['raynoor_combined_cart_token'] = str(token)
+        request.session.modified = True
+    return token
 
 
 @require_http_methods(['GET','POST'])
 def checkout(request):
-    rows, subtotal = _cart_rows(request)
-    if not rows:
-        messages.info(request, 'Your cart is empty.')
-        return redirect('raynoor_store')
+    rows, subtotal, mixed, issue = inspect_cart(request.session.get('raynoor_cart', {}))
+    if issue or not rows:
+        messages.error(request, issue or 'Your cart is empty.')
+        return redirect('raynoor_cart')
     zones = OnlineDeliveryZone.objects.filter(is_active=True)
     account = _account(request)
     if request.method == 'POST':
@@ -318,26 +318,96 @@ def checkout(request):
                 raise ValueError('Enter a complete Lahore delivery address.')
             if len(note) > 500:
                 raise ValueError('Order note is too long.')
+            if request.POST.get('website'):
+                raise ValueError('Please try again.')
             try:
                 zone_id = int(request.POST.get('zone_id') or '')
             except (TypeError, ValueError):
                 raise ValueError('Select a valid Lahore delivery area.')
             zone = zones.filter(pk=zone_id).first()
-            if zone is None:
+            if zone is None or not (zone.own_rider_allowed or zone.third_party_allowed):
                 raise ValueError('Select an available Lahore delivery area.')
             if account and account.phone != phone:
                 raise ValueError('Use your account phone number, or sign out to order as a guest.')
-            order = checkout_order(request.session.get('raynoor_cart', {}), account=account,
-                name=name, phone=phone, address=address, zone=zone, note=note)
-            request.session['raynoor_cart'] = {}
-            _remember_guest_order(request, order.token)
-            request.session.modified = True
-            return redirect('raynoor_order_tracking', token=order.token)
+            if mixed:
+                # Delivery date and window are agreed by RayNoor staff later.
+                # Never accept caller-provided booking or offer IDs as trusted
+                # quotation values; all prices come from the current DB.
+                token = _mixed_booking_token(request)
+                with transaction.atomic():
+                    old = EggPOSManualPrebooking.objects.filter(request_token=token).first()
+                    if old and old.channel == 'online':
+                        booking = old
+                    else:
+                        locked_rows, locked_subtotal, locked_mixed, locked_issue = inspect_cart(
+                            request.session.get('raynoor_cart', {}), lock=True,
+                        )
+                        if locked_issue or not locked_rows:
+                            raise ValueError(locked_issue or 'Your cart needs to be reviewed.')
+                        if not locked_mixed:
+                            raise ValueError('All selected products are available now. Refresh and complete normal checkout.')
+                        minimum = max(Decimal('1000.00'), cash(zone.minimum_order))
+                        if locked_subtotal < minimum:
+                            raise ValueError(f'Minimum product order for {zone.name} is Rs {minimum:,.0f} before delivery.')
+                        since = timezone.now() - timedelta(hours=24)
+                        if EggPOSManualPrebooking.objects.filter(channel='online', customer_phone=phone,
+                                                                  created_at__gte=since).count() >= 4:
+                            raise ValueError('Today’s pre-booking limit has been reached. Contact RayNoor for help.')
+                        booking = EggPOSManualPrebooking.objects.create(
+                            request_token=token, customer_name=name, customer_phone=phone,
+                            delivery_area=zone.name, online_delivery_zone=zone,
+                            online_delivery_address=address,
+                            online_delivery_fee_quote=cash(zone.delivery_fee),
+                            channel='online', status='awaiting_stock', created_by=None,
+                            expected_date=None, notes=note,
+                        )
+                        units = {1:'jar', 6:'pack6', 12:'dozen', 30:'tray'}
+                        EggPOSManualPrebookingLine.objects.bulk_create([
+                            EggPOSManualPrebookingLine(
+                                booking=booking, product=row['offer'].product,
+                                online_offer=row['offer'], quantity=row['count'],
+                                unit=units[row['offer'].pack_size],
+                                quoted_unit_price=row['offer'].price_per_pack,
+                            ) for row in locked_rows
+                        ])
+                        EggPOSManualPrebookingEvent.objects.create(
+                            booking=booking, action='created', actor=None,
+                            details=('Combined Online Store request: one tentative delivery fee; '
+                                     'all items pending reconfirmation; no reserved stock, cash, invoice or sale.'),
+                        )
+                request.session['raynoor_cart'] = {}
+                request.session.pop('raynoor_combined_cart_token', None)
+                request.session.modified = True
+                return redirect('raynoor_combined_prebooking_receipt', token=booking.request_token)
+            else:
+                # Existing regular checkout and its 20-minute reservation remain unchanged.
+                order = checkout_order(request.session.get('raynoor_cart', {}), account=account,
+                    name=name, phone=phone, address=address, zone=zone, note=note)
+                request.session['raynoor_cart'] = {}
+                _remember_guest_order(request, order.token)
+                request.session.modified = True
+                return redirect('raynoor_order_tracking', token=order.token)
         except (ValueError, TypeError) as error:
             messages.error(request, str(error))
     return render(request, 'api/online_checkout.html', {
         **_context(request), 'rows':rows, 'subtotal':subtotal, 'zones':zones,
+        'mixed_prebooking':mixed, 'request_token':str(_mixed_booking_token(request)) if mixed else '',
     })
+
+
+@require_GET
+@never_cache
+def combined_prebooking_receipt(request, token):
+    booking = get_object_or_404(EggPOSManualPrebooking.objects.prefetch_related('lines__product'),
+                                request_token=token, channel='online',
+                                online_delivery_fee_quote__isnull=False)
+    response = render(request, 'api/online_combined_prebooking_receipt.html', {
+        **_context(request), 'booking':booking,
+    })
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
+    response['Referrer-Policy'] = 'no-referrer'
+    return response
 
 
 @require_http_methods(['GET'])
@@ -486,8 +556,7 @@ def retail_register(request):
             validate_password(password)
             account = OnlineRetailAccount.objects.create(
                 name=name, phone=phone, password_hash=make_password(password))
-            request.session.cycle_key()
-            request.session['raynoor_retail_account'] = account.pk
+            _start_retail_session(request, account)
             return redirect('raynoor_account')
         except (ValueError, IntegrityError) as error:
             messages.error(request, 'Unable to register. Check your details or use sign-in.' if isinstance(error, IntegrityError) else str(error))
@@ -512,8 +581,7 @@ def retail_login(request):
             account = OnlineRetailAccount.objects.filter(phone=phone).first()
             if not account or not check_password(password, account.password_hash):
                 raise ValueError('Incorrect phone or password.')
-            request.session.cycle_key()
-            request.session['raynoor_retail_account'] = account.pk
+            _start_retail_session(request, account)
             return redirect('raynoor_account')
         except ValueError as error:
             messages.error(request, str(error))
@@ -523,6 +591,7 @@ def retail_login(request):
 @require_POST
 def retail_logout(request):
     request.session.pop('raynoor_retail_account', None)
+    request.session.pop('raynoor_retail_auth_stamp', None)
     return redirect('raynoor_store')
 
 

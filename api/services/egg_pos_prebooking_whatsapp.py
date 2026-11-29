@@ -79,6 +79,13 @@ def build_prebooking_whatsapp(booking):
     if not lines:
         return None
     heading, status, explanation, label = _status_content(booking.status)
+    website = getattr(booking, 'channel', None) == 'online'
+    if website:
+        # Online requests are not confirmed orders until staff explicitly reconfirm them.
+        if booking.status == 'confirmed':
+            heading, label = 'Your RayNoor Booking Confirmation', 'Send Booking Confirmation'
+        else:
+            heading, label = 'Your RayNoor Pre-Booking Details', 'Send Pre-Booking Details'
     prices = [getattr(line, "quoted_unit_price", None) for line in lines]
     partially_priced = any(price is not None for price in prices) and any(price is None for price in prices)
 
@@ -114,20 +121,38 @@ def build_prebooking_whatsapp(booking):
                             for line, price in zip(lines, prices))
             money_total = _money(total)
             if money_total:
-                content.append(f"*Quoted Items Total:* {money_total} (delivery charges extra, if any)")
+                if getattr(booking, "online_delivery_fee_quote", None) is not None:
+                    content.append(f"*Quoted Items Total:* {money_total}")
+                else:
+                    content.append(f"*Quoted Items Total:* {money_total} (delivery charges extra, if any)")
         else:
             content.append("*Quoted Items Total:* Not finalized (some rates missing)")
 
+    fee = getattr(booking, "online_delivery_fee_quote", None)
+    if fee is not None:
+        content.append(f"*One Delivery Fee (tentative):* {_money(fee)}")
+        total = getattr(booking, "quoted_items_total", None)
+        if total is not None:
+            content.append(f"*Combined Quote:* {_money(Decimal(total) + Decimal(fee))}")
+        content.append("Available items will wait with pre-booked items; nothing is reserved yet.")
     if getattr(booking, "expected_date", None):
-        content.append(f"*Requested Date:* {booking.expected_date.strftime('%d %b %Y')} (tentative)")
+        date_label = '*Agreed Delivery Date:*' if website else '*Requested Date:*'
+        suffix = '' if website else ' (tentative)'
+        content.append(f"{date_label} {booking.expected_date.strftime('%d %b %Y')}{suffix}")
     window = getattr(booking, "delivery_window_display", "") or ""
     if window:
-        content.append(f"*Preferred Delivery Time:* {_single_line(window)} (tentative)")
+        time_label = '*Agreed Delivery Window:*' if website else '*Preferred Delivery Time:*'
+        suffix = '' if website else ' (tentative)'
+        content.append(f"{time_label} {_single_line(window)}{suffix}")
     if getattr(booking, "delivery_area", ""):
-        content.append(f"*Address:* {_single_line(booking.delivery_area)}")
+        content.append(f"*Delivery Area:* {_single_line(booking.delivery_area)}")
+    if getattr(booking, "online_delivery_address", ""):
+        content.append(f"*Requested Address:* {_single_line(booking.online_delivery_address)}")
     content.extend([
         f"*Status:* {status}",
         explanation,
+        *( ["The delivery schedule was discussed with our team; final dispatch remains subject to stock availability and confirmation."]
+           if website and booking.status != 'confirmed' else [] ),
         "For changes, please reply to this WhatsApp message.",
         "We look forward to serving you!",
     ])

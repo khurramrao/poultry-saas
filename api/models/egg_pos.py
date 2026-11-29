@@ -375,6 +375,7 @@ class EggPOSInventoryLot(models.Model):
     SOURCE_CHOICES = [
         ("purchase", "Purchased Eggs"),
         ("farm", "RayNoor Farm Eggs"),
+        ("packing", "Packed at RayNoor"),
     ]
 
     product = models.ForeignKey(
