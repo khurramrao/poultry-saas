@@ -25,7 +25,7 @@
     <tbody>{% for c in commission_status %}
       <tr><td>{{ c.employee.username }}</td><td>{{ c.last_end|date:'d M Y'|default:'No commission history' }}</td>
       <td>Rs {{ c.due|floatformat:2 }}</td>
-      <td>{% if c.salary_start %}<strong>Salary effective {{ c.salary_start|date:'d M Y' }}</strong>{% elif c.overlap %}<strong style="color:#ad5f0c">{{ c.overlap_total|floatformat:2 }} posted through salary dates; {% if c.overlap_paid %}paid — enter November salary credit{% else %}unpaid — reconcile first{% endif %}</strong>{% elif c.ready %}<strong style="color:#148049">Period closed — salary may start</strong>{% else %}<strong style="color:#ad5f0c">Close remaining commission days first</strong> · <a href="{% url 'egg_pos_commissions' %}?salesperson={{ c.employee.pk }}">Commission page</a>{% endif %} · <a href="?salary_employee={{ c.employee.pk }}#salary-plan-section">Select for salary</a></td></tr>
+      <td>{% if c.salary_start %}<strong>Salary effective {{ c.salary_start|date:'d M Y' }}</strong>{% elif c.commission_closed %}<strong style="color:#148049">Commission closed — salary only</strong>{% elif c.overlap %}<strong style="color:#ad5f0c">{{ c.overlap_total|floatformat:2 }} posted through salary dates; {% if c.overlap_paid %}paid — enter November salary credit{% else %}unpaid — reconcile first{% endif %}</strong>{% elif c.ready %}<strong style="color:#148049">Period closed — salary may start</strong>{% else %}<strong style="color:#ad5f0c">Close remaining commission days first</strong> · <a href="{% url 'egg_pos_commissions' %}?salesperson={{ c.employee.pk }}">Commission page</a>{% endif %} · <a href="?salary_employee={{ c.employee.pk }}#salary-plan-section">Select for salary</a></td></tr>
     {% empty %}<tr><td colspan="4">No POS employees.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
@@ -118,7 +118,7 @@
 <p class="payroll-hint">For a data-entry mistake, correct the original advance instead of entering a second payment. Only unapplied advances can be corrected here. This form only reduces an overstated amount; your audit history is retained.</p>
 <div class="payroll-scroll"><table class="payroll-table"><thead><tr><th>Date</th><th>Staff</th><th>Recorded</th><th>Available</th><th>Source</th><th>Reference</th><th>Correction</th></tr></thead>
 <tbody>{% for a in advances %}<tr><td>{{ a.paid_on|date:'d M Y' }}</td><td>{{ a.employee.username }}</td><td>Rs {{ a.amount|floatformat:2|intcomma }}</td><td>Rs {{ a.available|floatformat:2|intcomma }}</td><td>{{ a.get_payment_source_display }}</td><td>{{ a.reference|default:'—' }}</td>
-<td>{% if a.allocations.all %}<small>Already applied — reconcile payroll first</small>{% else %}
+<td>{% if a.payment_source == "transfer" %}<small>Internal transfer — not cash paid</small>{% elif a.allocations.all %}<small>Already applied — reconcile payroll first</small>{% else %}
 <details><summary style="cursor:pointer;color:#1764c0;font-weight:700">Correct advance</summary>
 <form method="post" autocomplete="off" style="min-width:230px;padding:9px 0">{% csrf_token %}<input type="hidden" name="action" value="correct_advance"><input type="hidden" name="advance_id" value="{{ a.pk }}">
 <label class="payroll-label">Correct amount paid (Rs)<input class="payroll-input" type="number" name="corrected_amount" min="0.01" step="0.01" max="{{ a.amount }}" required></label>

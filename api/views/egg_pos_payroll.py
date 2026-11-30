@@ -180,6 +180,7 @@ def payroll(request):
     commission_by_staff = {}
     for item in all_commissions:
         commission_by_staff.setdefault(item.salesperson_id, []).append(item)
+    from api.services.egg_pos_payroll import commission_closed
     commission_status = []
     for employee in salary_staff:
         history = commission_by_staff.get(employee.pk, [])
@@ -188,6 +189,7 @@ def payroll(request):
         overlap = [p for p in history if p.period_end >= start]
         commission_status.append({
             'employee': employee,
+            'commission_closed': commission_closed(employee.pk),
             'last_end': latest.period_end if latest else None,
             'due': sum((p.balance_due for p in history), Decimal('0.00')),
             'ready': latest is None or (not overlap and latest.period_end == cutoff_end),

@@ -66,7 +66,7 @@ class EggPOSSalaryAdvance(models.Model):
     employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='egg_pos_salary_advances')
     paid_on = models.DateField(default=timezone.localdate)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
-    payment_source = models.CharField(max_length=10, choices=PAYMENT_CHOICES)
+    payment_source = models.CharField(max_length=10, choices=PAYMENT_CHOICES + [('transfer', 'Commission advance transfer')])
     reference = models.CharField(max_length=120, blank=True)
     notes = models.CharField(max_length=250, blank=True)
     request_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)

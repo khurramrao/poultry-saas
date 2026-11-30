@@ -2089,6 +2089,9 @@ def _pending_handover_total(user):
 
 
 def _refresh_unpaid_commissions_for_date(user, activity_date):
+    from api.services.egg_pos_payroll import commission_closed
+    if commission_closed(user.pk):
+        return 0, 0
     refreshed = 0
     locked = 0
     periods = EggPOSCommissionPeriod.objects.filter(
@@ -2797,6 +2800,9 @@ def commissions(request):
                 # skip or overlap dates under concurrent administrators.
                 with transaction.atomic():
                     User.objects.select_for_update().get(pk=salesperson.pk)
+                    from api.services.egg_pos_payroll import commission_closed
+                    if commission_closed(salesperson.pk):
+                        raise ValueError("Commission is closed for this employee; use Salary Payroll.")
                     latest = (EggPOSCommissionPeriod.objects.filter(salesperson=salesperson)
                               .order_by("-period_end", "-pk").first())
                     required_start = next_commission_start(latest)
@@ -2897,6 +2903,9 @@ def commissions(request):
                         ), pk=request.POST.get("commission_id"),
                     )
                     User.objects.select_for_update().get(pk=commission.salesperson_id)
+                    from api.services.egg_pos_payroll import commission_closed
+                    if commission_closed(commission.salesperson_id):
+                        raise ValueError("Commission history is closed for this employee.")
                     if Decimal(commission.amount_paid) > ZERO:
                         raise ValueError("A paid or partially paid period cannot be recalculated. Use an audited adjustment.")
                     if EggPOSCommissionPeriod.objects.filter(
@@ -3007,7 +3016,9 @@ def commissions(request):
     )
     required_start = next_commission_start(latest_posted)
     current_loss = money(latest_posted.loss_carry_out if latest_posted else ZERO)
-    open_dates = unposted_date_ranges(start_date, end_date, overlap_periods) if selected else []
+    from api.services.egg_pos_payroll import commission_closed
+    closed_commission = bool(selected and commission_closed(selected.pk))
+    open_dates = unposted_date_ranges(start_date, end_date, overlap_periods) if selected and not closed_commission else []
     unposted_rows = []
     unposted_earned = ZERO
     unposted_sales = ZERO
@@ -3067,6 +3078,7 @@ def commissions(request):
     }
     return render(request, "api/egg_pos_commissions.html", {
         "commission_account": commission_account,
+        "commission_closed": closed_commission,
         "advance_payments": advance_payments,
         "payment_token": str(uuid4()),
         "overlap_paid": overlap_paid,

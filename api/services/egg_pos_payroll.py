@@ -23,6 +23,10 @@ def current_plan(employee_id, on_month):
             .order_by('-effective_month', '-id').first())
 
 
+def commission_closed(employee_id):
+    return EggPOSSalaryAdvance.objects.filter(employee_id=employee_id, payment_source="transfer").exists()
+
+
 def salary_cutoff(employee_id):
     """Beginning of fixed-salary compensation. Prior commissions are retained."""
     return (EggPOSSalaryPlan.objects.filter(employee_id=employee_id)
@@ -89,7 +93,7 @@ def verify_commission_transition(employee_id, month, salary_amount, credit_amoun
             raise ValueError('No posted commission overlaps this salary month; leave its credit at zero.')
         latest = (EggPOSCommissionPeriod.objects.filter(salesperson_id=employee_id)
                   .order_by('-period_end', '-pk').first())
-        if latest is not None and latest.period_end != cutoff - timedelta(days=1):
+        if not commission_closed(employee_id) and latest is not None and latest.period_end != cutoff - timedelta(days=1):
             raise ValueError(f'Finalize previous commission through {(cutoff - timedelta(days=1)):%d %b %Y} first. Unpaid old balances can remain payable.')
     return overlapping
 
@@ -100,11 +104,11 @@ def sync_salary_advance(advance):
         entry_date=advance.paid_on,
         reference=advance.reference or f'SALADV-{advance.pk:06d}',
         memo=f'Salary advance: {advance.employee.username}',
-        source_type='egg_pos_salary_advance', source_id=advance.pk, created_by=advance.recorded_by,
+        source_type='egg_pos_salary_transfer' if advance.payment_source == 'transfer' else 'egg_pos_salary_advance', source_id=advance.pk, created_by=advance.recorded_by,
         lines=[
             _staff_line('1310', debit=advance.amount, user_id=advance.employee_id, description='Salary advance receivable'),
-            _staff_line(PAYMENT_ACCOUNT[advance.payment_source], credit=advance.amount,
-                        user_id=advance.employee_id, description='Cash/bank paid for salary advance'),
+            _staff_line('1150' if advance.payment_source == 'transfer' else PAYMENT_ACCOUNT[advance.payment_source], credit=advance.amount,
+                        user_id=advance.employee_id, description='Commission advance reclassified' if advance.payment_source == 'transfer' else 'Cash/bank paid for salary advance'),
         ],
     )
 
@@ -336,6 +340,8 @@ def correct_unapplied_salary_advance(advance_id, new_amount, reason, corrected_b
     get_user_model().objects.select_for_update().get(pk=employee_id)
     advance = (EggPOSSalaryAdvance.objects.select_for_update()
                .select_related('employee').get(pk=advance_id))
+    if advance.payment_source == 'transfer':
+        raise ValueError('Commission transfers cannot be corrected as cash advances.')
     new_amount = Decimal(new_amount).quantize(Decimal('0.01'))
     old_amount = advance.amount
     if not new_amount.is_finite() or new_amount <= ZERO:

@@ -1019,6 +1019,7 @@ class EggPOSCommissionAdvancePayment(models.Model):
     )
     payment_date = models.DateField(default=timezone.localdate)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
+    transferred_to_salary = models.DecimalField(max_digits=14, decimal_places=2, default=MONEY_ZERO)
     payment_method = models.CharField(
         max_length=30, choices=EggPOSCommissionPayment.PAYMENT_METHOD_CHOICES,
         default="bank_transfer",
@@ -1043,7 +1044,7 @@ class EggPOSCommissionAdvancePayment(models.Model):
 
     @property
     def advance_remaining(self):
-        return max(Decimal(self.amount or 0) - self.allocated_amount, MONEY_ZERO)
+        return max(Decimal(self.amount or 0) - self.allocated_amount - self.transferred_to_salary, MONEY_ZERO)
 
     def clean(self):
         super().clean()

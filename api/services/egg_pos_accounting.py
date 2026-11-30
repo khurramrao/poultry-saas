@@ -313,7 +313,8 @@ def commission_preview(salesperson, start_date, end_date):
     net_after_expenses = money(revenue - cogs - expense_total)
     commissionable_profit = money(max(net_after_expenses, ZERO))
     access = getattr(salesperson, "egg_pos_access", None)
-    rate = Decimal(getattr(access, "commission_percent", ZERO) or ZERO)
+    from api.services.egg_pos_payroll import commission_closed
+    rate = ZERO if commission_closed(salesperson.pk) else Decimal(getattr(access, "commission_percent", ZERO) or ZERO)
     commission_amount = money(commissionable_profit * rate / Decimal("100"))
     return {
         "sales_revenue": revenue,

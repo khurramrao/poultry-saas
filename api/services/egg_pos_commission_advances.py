@@ -82,6 +82,9 @@ def record_commission_cash_payment(*, salesperson_id, amount, payment_date, paym
                 or existing.payment_method != payment_method):
             raise ValueError("This payment request token has already been used with different details. Refresh and retry.")
         return existing, ZERO, True
+    from api.services.egg_pos_payroll import commission_closed
+    if commission_closed(salesperson.pk):
+        raise ValueError("Commission is closed for this employee.")
     amount = money(amount)
     if amount <= ZERO:
         raise ValueError("Commission payment must be greater than zero.")
@@ -110,8 +113,9 @@ def commission_account_summary(salesperson, *, today=None):
     advance_payments = EggPOSCommissionAdvancePayment.objects.filter(salesperson=salesperson)
     modern_paid = money(advance_payments.aggregate(total=Sum("amount"))["total"] or ZERO)
     paid_total = money(legacy_paid + modern_paid)
-    posted_due = money(max(total_earned - paid_total, ZERO))
-    advance_balance = money(max(paid_total - total_earned, ZERO))
+    transferred = money(advance_payments.aggregate(total=Sum("transferred_to_salary"))["total"] or ZERO)
+    posted_due = money(max(total_earned - paid_total + transferred, ZERO))
+    advance_balance = money(max(paid_total - total_earned - transferred, ZERO))
     # Keep GL available for separate account reconciliation.
     month_received = money(
         (EggPOSCommissionPayment.objects.filter(
