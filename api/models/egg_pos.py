@@ -704,6 +704,10 @@ class EggPOSSupplierPayment(models.Model):
         related_name="payments",
         help_text="Optional purchase invoice this payment relates to.",
     )
+    material_purchase = models.ForeignKey(
+        "api.RetailInputLot", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="supplier_payments",
+    )
     payment_date = models.DateField(default=timezone.localdate)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     payment_method = models.CharField(max_length=30, choices=PAYMENT_METHOD_CHOICES, default="cash")
@@ -725,6 +729,14 @@ class EggPOSSupplierPayment(models.Model):
             raise ValidationError({"amount": "Payment amount must be greater than zero."})
         if self.purchase_id and self.supplier_id and self.purchase.supplier_id != self.supplier_id:
             raise ValidationError({"purchase": "Selected purchase belongs to a different supplier."})
+
+        if self.purchase_id and self.material_purchase_id:
+            raise ValidationError("Select only one purchase invoice.")
+        if self.material_purchase_id and (
+            self.material_purchase.supplier_id != self.supplier_id
+            or self.material_purchase.payment_method != "payable"
+        ):
+            raise ValidationError("Select an unpaid material receipt belonging to this supplier.")
 
     def __str__(self):
         return f"{self.supplier.name} - Rs {self.amount}"

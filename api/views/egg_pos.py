@@ -38,6 +38,7 @@ from api.models.egg_pos import (
     EggPOSCommissionAdvancePayment,
     EggPOSOwnerCapitalTransaction,
 )
+from api.models.retail_packaging import RetailInputLot
 from api.models.sensor import Batch
 from api.models.online_shop import OnlineOrder
 from api.models.accounting import ChartOfAccount, JournalEntry, JournalLine
@@ -527,8 +528,27 @@ def suppliers(request):
             except Exception as error:
                 messages.error(request, str(error))
 
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    suppliers = list(EggPOSSupplier.objects.all().order_by("name"))
+    for supplier in suppliers:
+        supplier.dashboard_balance = money(gl_supplier_balance(supplier, as_of=today))
+        supplier.dashboard_status = ("payable" if supplier.dashboard_balance > ZERO else
+                                     "credit" if supplier.dashboard_balance < ZERO else "settled")
+        supplier.dashboard_credit = abs(supplier.dashboard_balance)
+    suppliers.sort(key=lambda s: (-s.dashboard_balance, s.name.lower()))
+    retail = EggPOSPurchase.objects.filter(is_voided=False, purchase_date__range=(month_start, today)).prefetch_related("items")
+    materials = RetailInputLot.objects.filter(received_date__range=(month_start, today))
+    payments = EggPOSSupplierPayment.objects.filter(payment_date__range=(month_start, today))
     return render(request, "api/egg_pos_suppliers.html", {
-        "suppliers": EggPOSSupplier.objects.all().order_by("name"),
+        "suppliers": suppliers,
+        "total_suppliers": len(suppliers),
+        "payable_count": sum(s.dashboard_balance > ZERO for s in suppliers),
+        "total_payable": money(sum((max(s.dashboard_balance, ZERO) for s in suppliers), ZERO)),
+        "total_credit": money(sum((max(-s.dashboard_balance, ZERO) for s in suppliers), ZERO)),
+        "month_purchases": money(sum((p.payable_total for p in retail), ZERO) + (materials.aggregate(total=Sum("total_cost"))["total"] or ZERO)),
+        "month_payments": money((payments.aggregate(total=Sum("amount"))["total"] or ZERO) + (materials.exclude(payment_method="payable").aggregate(total=Sum("total_cost"))["total"] or ZERO)),
+        "month_label": today.strftime("%B %Y"),
     })
 
 
@@ -2156,6 +2176,25 @@ def _supplier_payment_funds_guard(method, amount, effective_date):
         )
 
 
+def _supplier_invoice_rows(supplier):
+    rows = []
+    for p in supplier.egg_pos_purchases.filter(is_voided=False).prefetch_related("payments", "supplier_returns"):
+        credits = sum((r.supplier_credit for r in p.supplier_returns.all()
+                       if not r.is_voided and r.settlement == "credit_note"), ZERO)
+        total = money(p.payable_total)
+        paid = money(p.amount_paid)
+        rows.append(dict(key=f"retail:{p.pk}", date=p.purchase_date,
+                         label=f"PUR-{p.pk:05d}", kind="Retail POS", total=total,
+                         paid=paid, credits=credits, due=max(ZERO, total-paid-credits)))
+    for p in supplier.material_receipts.select_related("material").prefetch_related("supplier_payments"):
+        total = money(p.total_cost)
+        paid = total if p.payment_method != "payable" else sum((x.amount for x in p.supplier_payments.all()), ZERO)
+        rows.append(dict(key=f"material:{p.pk}", date=p.received_date,
+                         label=f"MAT-{p.pk:06d} · {p.material.name}", kind="Material", total=total,
+                         paid=paid, credits=ZERO, due=max(ZERO, total-paid)))
+    return sorted(rows, key=lambda r: (r["date"], r["key"]), reverse=True)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def supplier_detail(request, supplier_id):
@@ -2217,11 +2256,23 @@ def supplier_detail(request, supplier_id):
                 raise ValueError("Select Cash, Bank Transfer, Easypaisa or JazzCash explicitly.")
             purchase = None
             purchase_id = (request.POST.get("purchase") or "").strip()
-            if purchase_id:
-                purchase = get_object_or_404(EggPOSPurchase, pk=purchase_id, supplier=supplier, is_voided=False)
-
+            material_purchase = None
             with transaction.atomic():
                 EggPOSSupplier.objects.select_for_update().get(pk=supplier.id)
+                if purchase_id:
+                    key = purchase_id if ":" in purchase_id else f"retail:{purchase_id}"
+                    row = next((r for r in _supplier_invoice_rows(supplier) if r["key"] == key), None)
+                    if row is None or row["due"] <= ZERO:
+                        raise ValueError("Select an outstanding invoice belonging to this supplier.")
+                    if payment_date < row["date"]:
+                        raise ValueError("Payment date cannot precede the selected invoice.")
+                    if amount > row["due"]:
+                        raise ValueError(f"Payment exceeds invoice outstanding Rs {row['due']:,.2f}.")
+                    kind, pk = key.split(":", 1)
+                    if kind == "material":
+                        material_purchase = RetailInputLot.objects.get(pk=pk, supplier=supplier, payment_method="payable")
+                    else:
+                        purchase = EggPOSPurchase.objects.get(pk=pk, supplier=supplier, is_voided=False)
                 balance = money(gl_supplier_balance(supplier))
                 if balance <= ZERO:
                     raise ValueError("This supplier has no outstanding payable in the ledger.")
@@ -2231,6 +2282,7 @@ def supplier_detail(request, supplier_id):
                 payment = EggPOSSupplierPayment.objects.create(
                     supplier=supplier,
                     purchase=purchase,
+                    material_purchase=material_purchase,
                     payment_date=payment_date,
                     amount=amount,
                     payment_method=method,
@@ -2249,7 +2301,7 @@ def supplier_detail(request, supplier_id):
         .prefetch_related("items__product", "payments")
         .order_by("-purchase_date", "-id")
     )
-    payments = list(supplier.payments.select_related("purchase", "recorded_by").order_by("-payment_date", "-id")[:100])
+    payments = list(supplier.payments.select_related("purchase", "material_purchase", "recorded_by").order_by("-payment_date", "-id")[:100])
     corrections = list(
         EggPOSSupplierPaymentMethodAudit.objects.filter(payment__supplier=supplier)
         .select_related("payment", "corrected_by").order_by("-created_at", "-id")[:100]
@@ -2271,6 +2323,7 @@ def supplier_detail(request, supplier_id):
         "supplier": supplier,
         "purchases": purchases,
         "payments": payments,
+        "invoice_rows": _supplier_invoice_rows(supplier),
         "corrections": corrections,
         "can_correct_payments": _invoice_admin(request),
         "main_cash_available": money(normal_account_balance("1000")),
