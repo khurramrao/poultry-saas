@@ -78,10 +78,20 @@
   </section>
   <section class="rp-card"><h3>4. Record finished packing</h3><p class="tip">On physical packing, FIFO consumes materials and bulk contents and creates a new sellable POS lot with their combined cost. This is <b>not</b> a sales invoice.</p>
     <form method="post" class="rp-form">{% csrf_token %}<input type="hidden" name="action" value="packing"><input type="hidden" name="token" value="{{ packing_token }}">
-      <div class="rp-field full"><label>Recipe / Finished SKU</label><select name="product_id" required><option value="">Select recipe</option>{% for r in recipes %}<option value="{{ r.product_id }}">{{ r.product.name }} · {{ r.product.sku }}</option>{% endfor %}</select></div>
+      <div class="rp-field full"><label>Recipe / Finished SKU</label><select name="product_id" id="rn-packing-product" required><option value="">Select recipe</option>{% for r in recipes %}<option value="{{ r.product_id }}">{{ r.product.name }} · {{ r.product.sku }}</option>{% endfor %}</select></div>
       <div class="rp-field"><label>Number of Finished Units</label><input type="number" name="quantity" min="1" step="1" required placeholder="30"></div>
       <div class="rp-field"><label>Actual Packing Date</label><input name="packed_date" type="date" value="{{ today|date:'Y-m-d' }}" required></div>
       <div class="rp-field full"><label>Finished Product Expiry (optional — use approved shelf life)</label><input type="date" name="finished_expiry_date"></div>
+      <div class="rp-field full"><label>Measured normal ingredient loss (whole batch)</label>
+        <p class="rp-small">Enter only extra material physically lost, not unused raw stock. Leave blank for no loss. Normal loss is included in finished cost. Explain losses in the batch note.</p>
+        {% for r in recipes %}<div data-loss-product="{{ r.product_id }}" hidden>
+          {% for x in r.lines.all %}{% if x.material.kind == 'ingredient' %}
+          <label for="loss-{{ r.product_id }}-{{ x.material_id }}">{{ x.material.name }} ({{ x.material.unit }}) — recipe {{ x.qty_per_unit|floatformat:'-3' }} per unit</label>
+          <input id="loss-{{ r.product_id }}-{{ x.material_id }}" name="loss_{{ x.material_id }}" type="number" min="0" step="0.001" placeholder="0" disabled>
+          {% endif %}{% endfor %}
+        </div>{% endfor %}
+      </div>
+      <script>(function(){const picker=document.getElementById('rn-packing-product');function sync(){document.querySelectorAll('[data-loss-product]').forEach(function(group){const active=group.dataset.lossProduct===picker.value;group.hidden=!active;group.querySelectorAll('input').forEach(function(input){input.disabled=!active;});});}picker.addEventListener('change',sync);sync();})();</script>
       <div class="rp-field full"><label>Production Note / Batch Ref</label><input name="notes" maxlength="500" placeholder="Batch HNY-001, operator, food safety check"></div>
       <div class="rp-field full"><label>Admin Password</label><input type="password" name="admin_password" required autocomplete="current-password"></div>
       <div class="rp-field full"><button class="rp-btn">Pack &amp; Post Finished Stock</button></div>
@@ -140,7 +150,7 @@
 </section>
 <div class="rp-grid">
 <section class="rp-card"><h3>Recent Material Receipts</h3><div class="rp-table"><table><thead><tr><th>When</th><th>Item / Supplier</th><th>Received</th><th>Cost</th><th>Method</th></tr></thead><tbody>{% for x in receipts %}<tr><td>{{ x.received_date|date:'d M Y' }}</td><td><strong>{{ x.material.code }}</strong><br>{{ x.supplier.name }}</td><td>{{ x.quantity_received|floatformat:'-3' }} {{ x.material.unit }}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td><td>{{ x.get_payment_method_display }}</td></tr>{% empty %}<tr><td colspan="5">No purchases yet.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="rp-card"><h3>Finished Production History</h3><div class="rp-table"><table><thead><tr><th>When</th><th>SKU / Lot</th><th>Units</th><th>Total Cost</th></tr></thead><tbody>{% for x in runs %}<tr><td>{{ x.packed_date|date:'d M Y' }}</td><td><strong>{{ x.product.sku }}</strong><br><span class="rp-small">{{ x.finished_lot.lot_code }}</span></td><td>{{ x.quantity }}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td colspan="4">No finished product packing recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="rp-card"><h3>Finished Production History</h3><div class="rp-table"><table><thead><tr><th>When</th><th>SKU / Lot</th><th>Units</th><th>Material consumed / normal loss</th><th>Total Cost</th></tr></thead><tbody>{% for x in runs %}<tr><td>{{ x.packed_date|date:'d M Y' }}</td><td><strong>{{ x.product.sku }}</strong><br><span class="rp-small">{{ x.finished_lot.lot_code }}</span></td><td>{{ x.quantity }}</td><td>{% for u in x.material_usage %}<div>{{ u.material }}: {{ u.consumed }} {{ u.unit }} (loss {{ u.normal_loss }})</div>{% empty %}<span class="rp-small">Legacy run</span>{% endfor %}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td colspan="5">No finished product packing recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
 </div>
 <script>
 (function () {

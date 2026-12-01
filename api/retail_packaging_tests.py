@@ -122,3 +122,28 @@ class RetailPackagingTests(TestCase):
                       expiry_date=timezone.localdate()-timedelta(days=1), token=uuid4(), user=self.owner)
         with self.assertRaisesMessage(ValueError, 'Not enough'):
             pack_finished_goods(product_id=self.product.pk, quantity=2, packed_date=timezone.localdate().isoformat(), token=uuid4(), user=self.owner)
+
+    def test_normal_loss_and_shared_honey_fifo(self):
+        self.receipt(self.honey, '2000', '3')
+        self.receipt(self.jar, '10', '82')
+        self.receipt(self.label, '10', '50')
+        self.add_recipe()
+        save_recipe_line(product_id=self.product.pk, material_id=self.honey.pk, per_unit='250', user=self.owner)
+        opts = dict(packed_date=timezone.localdate().isoformat(), user=self.owner)
+        run, _ = pack_finished_goods(product_id=self.product.pk, quantity=7, token=uuid4(),
+                                     normal_losses={str(self.honey.pk): '54'}, notes='Measured handling loss', **opts)
+        self.assertEqual(run.total_cost, Decimal('6336.00'))
+        self.assertEqual(self.honey.lots.get().quantity_remaining, Decimal('196.000'))
+        self.assertEqual(normal_account_balance('1220'), Decimal('588.00'))
+        butter = EggPOSProduct.objects.create(name='Honey butter test', sku='BUTTER-TEST', category='ghee', weight_grams=250, is_active=True)
+        base = RetailInputMaterial.objects.create(code='BUTTER-RAW', name='Butter base', kind='ingredient', unit='g')
+        self.receipt(base, '150', '2')
+        for mat, q in ((self.honey,'100'), (base,'150'), (self.jar,'1'), (self.label,'1')):
+            save_recipe_line(product_id=butter.pk, material_id=mat.pk, per_unit=q, user=self.owner)
+        run, _ = pack_finished_goods(product_id=butter.pk, quantity=1, token=uuid4(), **opts)
+        self.assertEqual(run.total_cost, Decimal('732.00'))
+        self.assertEqual(self.honey.lots.get().quantity_remaining, Decimal('96.000'))
+        self.receipt(self.honey, '2000', '3.2')
+        run, _ = pack_finished_goods(product_id=self.product.pk, quantity=1, token=uuid4(), **opts)
+        self.assertEqual(run.total_cost, Decimal('912.80'))
+        self.assertEqual(run.consumptions.filter(source_lot__material=self.honey).count(), 2)

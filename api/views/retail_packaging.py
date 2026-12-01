@@ -117,6 +117,8 @@ def packing_dashboard(request):
                     packed_date=request.POST.get('packed_date'),
                     token=request.POST.get('token'), user=request.user,
                     notes=(request.POST.get('notes') or '').strip(), finished_expiry_date=expiry or None,
+                    normal_losses={k.removeprefix('loss_'): v for k, v in request.POST.items()
+                                   if k.startswith('loss_') and v.strip()},
                 )
                 messages.success(request, f'{"Packed" if created else "Already recorded"} {run.quantity} × {run.product.name} into Retail POS lot {run.finished_lot.lot_code}; cost Rs {run.total_cost:,.2f}.')
             else:

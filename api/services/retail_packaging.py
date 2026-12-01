@@ -186,7 +186,7 @@ def remove_recipe_line(*, line_id):
 
 
 @transaction.atomic
-def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes='', finished_expiry_date=None):
+def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes='', finished_expiry_date=None, normal_losses=None):
     """Single atomic FIFO conversion. No separate stock sale, cash movement or COGS."""
     token = UUID(str(token))
     previous = RetailPackingRun.objects.filter(token=token).first()
@@ -212,11 +212,37 @@ def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes
     if not any(r.material.kind == RetailInputMaterial.PACKAGING for r in component_lines):
         raise ValueError('Add at least one packaging material to the recipe.')
 
+    # Losses are additional measured quantities for the whole run, never per unit.
+    losses = normal_losses or {}
+    allowed = {str(c.material_id) for c in component_lines
+               if c.material.kind == RetailInputMaterial.INGREDIENT}
+    if any(str(k) not in allowed for k in losses):
+        raise ValueError('Packing loss must belong to an ingredient in the selected recipe.')
+    normalized = {}
+    for key, raw in losses.items():
+        if raw in ('', None):
+            continue
+        try:
+            amount = Decimal(str(raw))
+            if (not amount.is_finite() or amount < 0 or amount > Decimal('999999999')
+                    or amount != amount.quantize(QTY_PRECISION)):
+                raise ValueError('Enter nonnegative loss with at most three decimal places.')
+        except (InvalidOperation, TypeError):
+            raise ValueError('Enter a valid normal packing loss.')
+        normalized[str(key)] = amount
+    usage = []
     picks = []
     by_asset = defaultdict(lambda: Decimal('0.00'))
     for component in component_lines:
         material = component.material
-        required = component.qty_per_unit * qty
+        nominal = component.qty_per_unit * qty
+        loss = normalized.get(str(material.pk), ZERO)
+        required = nominal + loss
+        if loss and not notes.strip():
+            raise ValueError('Enter a production note explaining measured normal loss.')
+        usage.append({'material_id': material.pk, 'material': material.name,
+                      'unit': material.unit, 'recipe_quantity': str(nominal),
+                      'normal_loss': str(loss), 'consumed': str(required)})
         validate_quantity(material, required)
         if not material.is_active:
             raise ValueError(f'{material.name} is inactive.')
@@ -259,7 +285,7 @@ def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes
     run = RetailPackingRun.objects.create(
         token=token, recipe=recipe, product=recipe.product, packed_date=date,
         quantity=qty, total_cost=total, unit_cost=unit_cost, finished_lot=finished_lot,
-        notes=notes[:500], created_by=user,
+        notes=notes[:500], created_by=user, material_usage=usage,
     )
     RetailPackingConsumption.objects.bulk_create([
         RetailPackingConsumption(run=run, source_lot=lot, quantity_used=take, cost=cost)
