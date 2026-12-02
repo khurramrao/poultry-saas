@@ -19,6 +19,7 @@ from .goats import (
 
 from .egg_pos import (
     EggPOSProduct,
+    RetailProductCategory,
     EggPOSSupplier,
     EggPOSCustomer,
     EggPOSUserAccess,

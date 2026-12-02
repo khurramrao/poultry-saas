@@ -24,7 +24,7 @@
     <h1 id="prebook-title">Request a Pre-Booking</h1>
     <p class="muted small">This product is currently unavailable. Share your request, and we'll contact you before confirming an order.</p>
     <div class="prebook-product">
-      {% if offer.has_photo %}<img src="{% url 'raynoor_offer_photo' offer_id=offer.pk %}?v={{ offer.photo_updated_at|date:'U' }}" alt="{{ offer.photo_alt|default:offer.title|default:offer.product.name }}">{% else %}<span style="font-size:40px" aria-hidden="true">{% if offer.product.is_egg %}🥚{% elif offer.product.category == 'ghee' %}🫙{% else %}🍯{% endif %}</span>{% endif %}
+      {% if offer.has_photo %}<img src="{% url 'raynoor_offer_photo' offer_id=offer.pk %}?v={{ offer.photo_updated_at|date:'U' }}" alt="{{ offer.photo_alt|default:offer.title|default:offer.product.name }}">{% else %}<span style="font-size:40px" aria-hidden="true">{% if offer.product.is_egg %}🥚{% elif offer.product.category == 'ghee' %}🫙{% elif offer.product.category == 'honey' %}🍯{% else %}📦{% endif %}</span>{% endif %}
       <div><strong>{{ offer.title|default:offer.product.name }}</strong><small>{{ offer.pack_label }} · Published rate Rs {{ offer.price_per_pack|floatformat:0|intcomma }} per pack</small><small>Rate shown is a quote, not a confirmed sale price.</small></div>
     </div>
     {% if error %}<div class="prebook-alert" role="alert">{{ error }}</div>{% endif %}

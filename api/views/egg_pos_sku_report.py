@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from api.models.egg_pos import RetailProductCategory
 from api.services.egg_pos import can_manage
 from api.services.egg_pos_sku_report import make_report
 
@@ -21,7 +22,8 @@ def sku_report(request):
     start = today.replace(day=1)
     end = today
     category = request.GET.get('category', 'all')
-    if category not in ('all', 'egg', 'ghee', 'honey'):
+    categories = RetailProductCategory.options()
+    if category != 'all' and category not in dict(categories):
         category = 'all'
     error = None
     try:
@@ -38,6 +40,7 @@ def sku_report(request):
         start, end = today.replace(day=1), today
 
     return render(request, 'api/egg_pos_sku_report.html', {
+        'categories': categories,
         'report': make_report(start, end, category),
         'start': start, 'end': end, 'category': category,
         'filter_error': error, 'as_of': today,

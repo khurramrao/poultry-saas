@@ -12,9 +12,32 @@ from api.models.sensor import Batch
 MONEY_ZERO = Decimal("0.00")
 
 
+class RetailProductCategory(models.Model):
+    code = models.SlugField(max_length=40, unique=True)
+    name = models.CharField(max_length=80, unique=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = 'Retail product categories'
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def options(cls, active_only=False):
+        qs = cls.objects.all()
+        if active_only:
+            qs = qs.filter(is_active=True)
+        return list(qs.values_list('code', 'name'))
+
+
 class EggPOSProduct(models.Model):
     CATEGORY_CHOICES = [('egg', 'Eggs'), ('ghee', 'Desi Ghee'), ('honey', 'Honey')]
-    category = models.CharField(max_length=12, choices=CATEGORY_CHOICES, default='egg', db_index=True)
+    category = models.CharField(max_length=40, default='egg', db_index=True)
+
+    def get_category_display(self):
+        return RetailProductCategory.objects.filter(code=self.category).values_list('name', flat=True).first() or self.category
 
     @property
     def is_egg(self):

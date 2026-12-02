@@ -21,6 +21,7 @@ from api.models.egg_pos import (
     EggPOSInventoryLot,
     EggPOSInventoryWriteOff,
     EggPOSProduct,
+    RetailProductCategory,
     EggPOSCustomer,
     EggPOSPurchase,
     EggPOSPurchaseItem,
@@ -407,6 +408,43 @@ def products(request):
 
     if request.method == "POST":
         try:
+            if request.POST.get('action') in ('add_category', 'update_category'):
+                if not request.user.is_superuser:
+                    raise ValueError('Only a superuser can manage categories.')
+                from django.utils.text import slugify
+                label = (request.POST.get('category_name') or '').strip()
+                if not label or len(label) > 80:
+                    raise ValueError('Enter a category name of up to 80 characters.')
+                if request.POST.get('action') == 'add_category':
+                    code = slugify(label)[:40]
+                    if not code or code == 'all':
+                        raise ValueError('Choose a different category name.')
+                    RetailProductCategory.objects.create(code=code, name=label)
+                else:
+                    obj = RetailProductCategory.objects.get(pk=request.POST['category_id'])
+                    obj.name = label
+                    obj.is_active = obj.code == 'egg' or request.POST.get('active') == 'on'
+                    obj.save(update_fields=['name', 'is_active'])
+                messages.success(request, 'Category saved. Existing products and stock are unchanged.')
+                return redirect('egg_pos_products')
+            if request.POST.get('action') == 'edit_product':
+                if not request.user.is_superuser:
+                    raise ValueError('Only a superuser can edit product details.')
+                product = EggPOSProduct.objects.get(pk=request.POST['product_id'])
+                name = (request.POST.get('name') or '').strip()
+                if not name or len(name) > 120:
+                    raise ValueError('Enter a product name of up to 120 characters.')
+                price = _parse_money(request.POST.get('default_sale_price'), 'Default sale price', allow_zero=True)
+                low = int(request.POST.get('low_stock_eggs') or 0)
+                if low < 0:
+                    raise ValueError('Low stock level cannot be negative.')
+                product.name = name
+                product.default_sale_price = price
+                product.low_stock_eggs = low
+                product.notes = (request.POST.get('notes') or '').strip()
+                product.save(update_fields=['name', 'default_sale_price', 'low_stock_eggs', 'notes', 'updated_at'])
+                messages.success(request, 'Product details saved. SKU, weight and stock unchanged.')
+                return redirect('egg_pos_products')
             if request.POST.get('action') == 'link_source':
                 source = EggPOSProduct.objects.get(pk=int(request.POST['source_id']))
                 raw_primary = (request.POST.get('selling_product') or '').strip()
@@ -447,14 +485,14 @@ def products(request):
             if not name or not sku:
                 raise ValueError("Product name and SKU are required.")
             category = (request.POST.get('category') or 'egg').strip()
-            if category not in dict(EggPOSProduct.CATEGORY_CHOICES):
-                raise ValueError('Choose Eggs, Desi Ghee or Honey.')
+            if not RetailProductCategory.objects.filter(code=category, is_active=True).exists():
+                raise ValueError('Choose an active product category.')
             weight_raw = (request.POST.get("weight_grams") or "").strip()
             weight = Decimal(weight_raw) if weight_raw else None
             if weight is not None and (not weight.is_finite() or weight <= 0):
                 raise ValueError('Pack / egg weight must be positive.')
             if category != 'egg' and (not weight or weight < 1):
-                raise ValueError('Enter the net grams on the sealed jar (e.g. 500 or 1000).')
+                raise ValueError('Enter the net grams on the finished pack (e.g. 500 or 1000).')
             primary = (EggPOSProduct.objects.get(pk=int(request.POST['selling_product']), selling_product__isnull=True)
                        if request.POST.get('selling_product') else None)
             if primary and (primary.category != category or category != 'egg'):
@@ -490,11 +528,29 @@ def products(request):
             messages.error(request, str(error))
 
     from api.models.retail_packaging import RetailInputMaterial
+    all_products = EggPOSProduct.objects.all()
+    search = (request.GET.get('q') or '').strip()
+    category_filter = request.GET.get('category', '')
+    selected_products = all_products
+    if search:
+        selected_products = selected_products.filter(Q(name__icontains=search) | Q(sku__icontains=search))
+    if category_filter:
+        selected_products = selected_products.filter(category=category_filter)
+    from django.core.paginator import Paginator
+    page = Paginator(selected_products.select_related(
+        'retail_packing_recipe__primary_packaging_material',
+        'retail_packing_recipe__primary_label_material',
+    ).order_by('name'), 25).get_page(request.GET.get('page'))
+    for product in page.object_list:
+        product.master_stock = available_product_stock(product)
     return render(request, "api/egg_pos_products.html", {
-        "products": EggPOSProduct.objects.all().select_related(
-            'retail_packing_recipe__primary_packaging_material',
-            'retail_packing_recipe__primary_label_material',
-        ).order_by("name"),
+        "category_options": RetailProductCategory.options(active_only=True),
+        "categories": RetailProductCategory.objects.all(),
+        "category_filter": category_filter,
+        "search": search,
+        "product_count": all_products.count(),
+        "page": page,
+        "products": page.object_list,
         "primary_products": EggPOSProduct.objects.filter(selling_product__isnull=True).order_by('name'),
         "packaging_options": list(RetailInputMaterial.objects.filter(
             kind='packaging', packaging_role='container', unit='each', is_active=True,

@@ -1,4 +1,5 @@
 """Public RayNoor Lahore shop + separate admin-only fulfillment dashboard."""
+from api.models.egg_pos import RetailProductCategory
 import re
 import uuid
 from datetime import date, timedelta
@@ -242,7 +243,7 @@ def storefront(request):
         products.append({'offer': offer, 'stock_packs': min(24, available // offer.pack_size)})
     return render(request, 'api/online_storefront.html', {
         **_context(request), 'products': products,
-        'categories': [(key, label) for key, label in EggPOSProduct.CATEGORY_CHOICES
+        'categories': [(key, label) for key, label in RetailProductCategory.options()
                        if any(r['offer'].product.category == key for r in products)],
         'zones_active': OnlineDeliveryZone.objects.filter(is_active=True).exists(),
     })

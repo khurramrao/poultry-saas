@@ -1069,7 +1069,7 @@
                     <div class="pos-product-head-top">
                         <div>
                             <h3>RayNoor Products</h3>
-                            <small>Current sellable eggs, desi ghee and honey</small>
+                            <small>Current sellable retail products</small>
                         </div>
                     </div>
 
@@ -1101,7 +1101,7 @@
                     >
 
                         <div class="pos-product-icon">
-                            {% if p.category == "ghee" %}<i class="fa-solid fa-jar"></i>{% elif p.category == "honey" %}<i class="fa-solid fa-jar-wheat"></i>{% else %}<i class="fa-solid fa-egg"></i>{% endif %}
+                            {% if p.category == "ghee" %}<i class="fa-solid fa-jar"></i>{% elif p.category == "honey" %}<i class="fa-solid fa-jar-wheat"></i>{% elif p.is_egg %}<i class="fa-solid fa-egg"></i>{% else %}<i class="fa-solid fa-box"></i>{% endif %}
                         </div>
 
                         <div>

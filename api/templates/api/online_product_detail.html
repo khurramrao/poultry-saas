@@ -70,7 +70,7 @@
         <img id="pd-main-img" src="{% url 'raynoor_offer_photo' offer_id=offer.pk %}?v={{ offer.photo_updated_at|date:'U' }}" alt="{{ offer.photo_alt|default:offer.title|default:offer.product.name }}" style="object-fit:{{ offer.photo_fit }};object-position:{{ offer.photo_position }}" width="560" height="380">
       {% elif gallery %}
         <img id="pd-main-img" src="{% url 'raynoor_offer_gallery_photo' photo_id=gallery.0.pk %}" alt="{{ gallery.0.alt_text|default:offer.title|default:offer.product.name }}" width="560" height="380">
-      {% else %}<span role="img" aria-label="{{ offer.product.get_category_display }}">{% if offer.product.category == "ghee" %}🫙{% elif offer.product.category == "honey" %}🍯{% else %}🥚{% endif %}</span>{% endif %}
+      {% else %}<span role="img" aria-label="{{ offer.product.get_category_display }}">{% if offer.product.category == "ghee" %}🫙{% elif offer.product.category == "honey" %}🍯{% elif offer.product.is_egg %}🥚{% else %}📦{% endif %}</span>{% endif %}
     </div>
     {% if offer.has_photo or gallery %}
     <div class="pd-thumb-list" role="group" aria-label="Choose a product photo">

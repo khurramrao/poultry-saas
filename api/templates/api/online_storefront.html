@@ -236,7 +236,7 @@
       {% if row.offer.has_photo %}
         <div class="egg-art product-photo-frame photo-{{ row.offer.photo_fit }} category-{{ row.offer.product.category }}"><img src="{% url 'raynoor_offer_photo' offer_id=row.offer.pk %}?v={{ row.offer.photo_updated_at|date:'U' }}" alt="{{ row.offer.photo_alt|default:row.offer.title|default:row.offer.product.name }}" loading="lazy" decoding="async" width="340" height="340" style="object-position:{{ row.offer.photo_position }}"></div>
       {% else %}
-        <div class="egg-art" role="img" aria-label="{{ row.offer.product.get_category_display }}">{% if row.offer.product.category == "ghee" %}🫙{% elif row.offer.product.category == "honey" %}🍯{% else %}🥚{% endif %}</div>
+        <div class="egg-art" role="img" aria-label="{{ row.offer.product.get_category_display }}">{% if row.offer.product.category == "ghee" %}🫙{% elif row.offer.product.category == "honey" %}🍯{% elif row.offer.product.is_egg %}🥚{% else %}📦{% endif %}</div>
       {% endif %}
       <div class="store-category-pill" style="margin-top:14px">{{ row.offer.product.get_category_display }}</div>
       <h3>{{ row.offer.title|default:row.offer.product.name }}</h3>

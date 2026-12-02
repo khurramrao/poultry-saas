@@ -49,7 +49,7 @@
     <form method="get" class="rn-sku-filter" action="{% url 'egg_pos_sku_report' %}">
       <div class="rn-sku-field"><label for="rnFrom">From</label><input id="rnFrom" type="date" name="from" value="{{ start|date:'Y-m-d' }}" required></div>
       <div class="rn-sku-field"><label for="rnTo">To</label><input id="rnTo" type="date" name="to" value="{{ end|date:'Y-m-d' }}" required></div>
-      <div class="rn-sku-field"><label for="rnCategory">Category</label><select id="rnCategory" name="category"><option value="all" {% if category == 'all' %}selected{% endif %}>All products</option><option value="egg" {% if category == 'egg' %}selected{% endif %}>Eggs</option><option value="ghee" {% if category == 'ghee' %}selected{% endif %}>Desi Ghee</option><option value="honey" {% if category == 'honey' %}selected{% endif %}>Honey</option></select></div>
+      <div class="rn-sku-field"><label for="rnCategory">Category</label><select id="rnCategory" name="category"><option value="all" {% if category == 'all' %}selected{% endif %}>All products</option>{% for key,label in categories %}<option value="{{ key }}" {% if category == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       <button class="rn-sku-btn" type="submit"><i class="fa-solid fa-filter"></i> Apply Filters</button>
     </form>
   </section>
