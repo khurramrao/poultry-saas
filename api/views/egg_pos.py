@@ -594,7 +594,7 @@ def suppliers(request):
         supplier.dashboard_credit = abs(supplier.dashboard_balance)
     suppliers.sort(key=lambda s: (-s.dashboard_balance, s.name.lower()))
     retail = EggPOSPurchase.objects.filter(is_voided=False, purchase_date__range=(month_start, today)).prefetch_related("items")
-    materials = RetailInputLot.objects.filter(received_date__range=(month_start, today))
+    materials = RetailInputLot.objects.filter(reversed_at__isnull=True, received_date__range=(month_start, today))
     payments = EggPOSSupplierPayment.objects.filter(payment_date__range=(month_start, today))
     return render(request, "api/egg_pos_suppliers.html", {
         "suppliers": suppliers,
@@ -2245,7 +2245,7 @@ def _supplier_invoice_rows(supplier):
         rows.append(dict(key=f"retail:{p.pk}", date=p.purchase_date,
                          label=f"PUR-{p.pk:05d}", kind="Retail POS", total=total,
                          paid=paid, credits=credits, due=max(ZERO, total-paid-credits)))
-    for p in supplier.material_receipts.select_related("material").prefetch_related("supplier_payments"):
+    for p in supplier.material_receipts.filter(reversed_at__isnull=True).select_related("material").prefetch_related("supplier_payments"):
         total = money(p.total_cost)
         paid = total if p.payment_method != "payable" else sum((x.amount for x in p.supplier_payments.all()), ZERO)
         rows.append(dict(key=f"material:{p.pk}", date=p.received_date,
@@ -2329,7 +2329,7 @@ def supplier_detail(request, supplier_id):
                         raise ValueError(f"Payment exceeds invoice outstanding Rs {row['due']:,.2f}.")
                     kind, pk = key.split(":", 1)
                     if kind == "material":
-                        material_purchase = RetailInputLot.objects.get(pk=pk, supplier=supplier, payment_method="payable")
+                        material_purchase = RetailInputLot.objects.get(pk=pk, supplier=supplier, payment_method="payable", reversed_at__isnull=True)
                     else:
                         purchase = EggPOSPurchase.objects.get(pk=pk, supplier=supplier, is_voided=False)
                 balance = money(gl_supplier_balance(supplier))

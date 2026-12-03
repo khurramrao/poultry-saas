@@ -64,6 +64,10 @@ class RetailInputLot(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='retail_material_receipts')
     created_at = models.DateTimeField(auto_now_add=True)
 
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='reversed_material_receipts')
+    reversal_reason = models.CharField(max_length=500, blank=True)
+
     class Meta:
         ordering = ('received_date', 'id')
 

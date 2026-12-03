@@ -758,6 +758,7 @@ class EggPOSSupplierPayment(models.Model):
         if self.material_purchase_id and (
             self.material_purchase.supplier_id != self.supplier_id
             or self.material_purchase.payment_method != "payable"
+            or self.material_purchase.reversed_at is not None
         ):
             raise ValidationError("Select an unpaid material receipt belonging to this supplier.")
 

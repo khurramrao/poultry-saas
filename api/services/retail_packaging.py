@@ -50,20 +50,27 @@ def validate_quantity(material, qty):
 
 @transaction.atomic
 def receive_input(*, material_id, supplier_id, quantity, unit_cost, payment_method,
-                  received_date, token, user, reference='', notes='', expiry_date=None):
+                  received_date, token, user, reference='', notes='', expiry_date=None, total_cost=None):
     """Immutable material FIFO receipt, fully journaled, with duplicate protection."""
     token = UUID(str(token))
     existing = RetailInputLot.objects.filter(token=token).first()
     if existing:
         return existing, False
     material = RetailInputMaterial.objects.select_for_update().get(pk=material_id, is_active=True)
-    supplier = EggPOSSupplier.objects.get(pk=supplier_id, is_active=True)
+    supplier = EggPOSSupplier.objects.select_for_update().get(pk=supplier_id, is_active=True)
     quantity = positive(quantity, 'Quantity')
     validate_quantity(material, quantity)
+    if total_cost not in (None, ''):
+        requested = positive(total_cost, 'Total receipt cost', precision=Decimal('0.01'))
+        unit_cost = requested / quantity
+    else:
+        requested = None
     unit_cost = positive(unit_cost, 'Cost per material unit', precision=COST_PRECISION)
     if payment_method not in dict(RetailInputLot.METHOD_CHOICES):
         raise ValueError('Select an appropriate payment method.')
     total = money(quantity * unit_cost)
+    if requested is not None and total != requested:
+        raise ValueError("Total cannot be represented at six-decimal unit-cost precision. No receipt posted.")
     if total <= 0:
         raise ValueError('Total receipt cost must be at least Rs 0.01.')
     date = parse_date(received_date, 'receipt date')
@@ -99,6 +106,48 @@ def receive_input(*, material_id, supplier_id, quantity, unit_cost, payment_meth
     )
     return receipt, True
 
+
+
+@transaction.atomic
+def reverse_input_receipt(*, receipt_id, user, reason):
+    """Void an erroneous, completely unused receipt; preserve original journal and audit."""
+    from api.models.accounting import JournalEntry
+    if not user.is_active or not (user.is_staff or user.is_superuser):
+        raise ValueError('Only administrators may reverse material receipts.')
+    reason = (reason or '').strip()
+    if len(reason) < 12 or len(reason) > 500:
+        raise ValueError('Enter a correction reason of 12–500 characters.')
+    original = RetailInputLot.objects.get(pk=receipt_id)
+    supplier = EggPOSSupplier.objects.select_for_update().get(pk=original.supplier_id)
+    receipt = RetailInputLot.objects.select_for_update().get(pk=receipt_id)
+    if receipt.reversed_at:
+        raise ValueError('Receipt already reversed.')
+    if receipt.quantity_remaining != receipt.quantity_received or receipt.packing_consumptions.exists():
+        raise ValueError('Receipt has been consumed. Reverse dependent production first; no changes made.')
+    if receipt.supplier_payments.exists():
+        raise ValueError('Receipt has allocated supplier payments. Resolve those payments first.')
+    if receipt.payment_method == 'payable':
+        if supplier.payments.filter(purchase__isnull=True, material_purchase__isnull=True, payment_date__gte=receipt.received_date).exists():
+            raise ValueError('Supplier has later or same-day unallocated payments. Reconcile them before reversal.')
+        if normal_account_balance('2000', party_type='supplier', party_id=supplier.pk) < receipt.total_cost:
+            raise ValueError('Supplier payable is insufficient for reversal. Reconcile payments first.')
+    entry = JournalEntry.objects.get(source_key=f'rn:material_receipt:{receipt.pk}')
+    original_lines = list(entry.lines.select_related('account'))
+    if entry.total_debit != receipt.total_cost or entry.total_credit != receipt.total_cost or len(original_lines) != 2:
+        raise ValueError('Original journal does not reconcile. No changes made.')
+    post_entry(source_key=f'rn:material_receipt_reverse:{receipt.pk}',
+               entry_date=receipt.received_date, reference=f'MAT-VOID-{receipt.pk:06d}',
+               memo=f'Correction of material receipt #{receipt.pk}: {reason}',
+               source_type='rn_material_receipt_reverse', source_id=receipt.pk, created_by=user,
+               lines=[line(row.account.code, debit=row.credit, credit=row.debit,
+                           description=f'Reversal: {row.description}', party_type=row.party_type,
+                           party_id=row.party_id, party_name=row.party_name) for row in original_lines])
+    receipt.quantity_remaining = ZERO
+    receipt.reversed_at = timezone.now()
+    receipt.reversed_by = user
+    receipt.reversal_reason = reason
+    receipt.save(update_fields=['quantity_remaining', 'reversed_at', 'reversed_by', 'reversal_reason'])
+    return receipt
 
 @transaction.atomic
 def set_product_packaging(*, product_id, container_material_id=None, label_material_id=None):

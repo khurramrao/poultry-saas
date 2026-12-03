@@ -19,7 +19,7 @@ from api.models.retail_packaging import (
 from api.services.egg_pos import can_manage
 from api.services.retail_packaging import (
     receive_input, save_recipe_line, remove_recipe_line, pack_finished_goods,
-    positive,
+    positive, reverse_input_receipt,
 )
 
 
@@ -80,6 +80,8 @@ def packing_dashboard(request):
                 material.save(update_fields=['packaging_role'])
                 messages.success(request, f'{material.name} set as {material.get_packaging_role_display()}. Existing material lots are unchanged.')
             elif action == 'receipt':
+                if request.POST.get('cost_mode') == 'total' and not (request.POST.get('total_cost') or '').strip():
+                    raise ValueError('Enter the total purchase cost.')
                 expiry = (request.POST.get('expiry_date') or '').strip()
                 if expiry:
                     expiry = date.fromisoformat(expiry)
@@ -87,13 +89,21 @@ def packing_dashboard(request):
                     material_id=int(request.POST.get('material_id')),
                     supplier_id=int(request.POST.get('supplier_id')),
                     quantity=request.POST.get('quantity'), unit_cost=request.POST.get('unit_cost'),
+                    total_cost=request.POST.get('total_cost') if request.POST.get('cost_mode') == 'total' else None,
                     payment_method=request.POST.get('payment_method'),
                     received_date=request.POST.get('received_date'),
                     expiry_date=expiry, token=request.POST.get('token'), user=request.user,
-                    reference=(request.POST.get('reference') or '').strip(),
+                    reference=(request.POST.get('vendor_invoice_ref') or request.POST.get('reference') or '').strip(),
                     notes=(request.POST.get('notes') or '').strip(),
                 )
                 messages.success(request, f'{"Recorded" if created else "Already recorded"} material receipt #{obj.pk}. This is inventory, not an expense.')
+            elif action == 'reverse_receipt':
+                from api.views.egg_pos import _verify_invoice_admin_password
+                if not _verify_invoice_admin_password(request):
+                    return redirect('egg_pos_packing')
+                obj = reverse_input_receipt(receipt_id=int(request.POST.get('receipt_id')), user=request.user,
+                                            reason=request.POST.get('reason'))
+                messages.success(request, f'Reversed material receipt #{obj.pk} on its original accounting date. You may now enter the corrected receipt.')
             elif action == 'recipe_line':
                 material = RetailInputMaterial.objects.get(pk=int(request.POST.get('material_id')))
                 if material.kind != RetailInputMaterial.INGREDIENT:
