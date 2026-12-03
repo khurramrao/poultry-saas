@@ -135,3 +135,43 @@ class RetailPackingConsumption(models.Model):
 
     class Meta:
         ordering = ('source_lot__material_id', 'source_lot_id')
+
+
+class RetailStockUsage(models.Model):
+    PURPOSE_CHOICES = [
+        ('sampling', 'Customer sampling'), ('promotion', 'Influencer / promotional sampling'),
+        ('quality', 'Quality testing'), ('development', 'Product development / consumed trials'),
+        ('damage', 'Damaged stock / abnormal loss'), ('expired', 'Expired stock'),
+        ('internal', 'Business internal consumption'), ('drawings', 'Owner personal consumption'),
+    ]
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    material = models.ForeignKey(RetailInputMaterial, on_delete=models.PROTECT, null=True, blank=True, related_name='stock_usages')
+    product = models.ForeignKey('api.EggPOSProduct', on_delete=models.PROTECT, null=True, blank=True, related_name='stock_usages')
+    usage_date = models.DateField(default=timezone.localdate)
+    purpose = models.CharField(max_length=20, choices=PURPOSE_CHOICES)
+    quantity = models.DecimalField(max_digits=15, decimal_places=3)
+    unit = models.CharField(max_length=8)
+    total_cost = models.DecimalField(max_digits=16, decimal_places=2)
+    debit_code = models.CharField(max_length=12)
+    credit_code = models.CharField(max_length=12)
+    notes = models.CharField(max_length=500)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='retail_stock_usages')
+    created_at = models.DateTimeField(auto_now_add=True)
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='reversed_retail_stock_usages')
+    reversal_reason = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ('-usage_date', '-id')
+        constraints = [models.CheckConstraint(condition=(models.Q(material__isnull=False, product__isnull=True) | models.Q(material__isnull=True, product__isnull=False)), name='rn_usage_one_stock_type')]
+
+
+class RetailStockUsageAllocation(models.Model):
+    usage = models.ForeignKey(RetailStockUsage, on_delete=models.PROTECT, related_name='allocations')
+    material_lot = models.ForeignKey(RetailInputLot, on_delete=models.PROTECT, null=True, blank=True, related_name='stock_usage_allocations')
+    finished_lot = models.ForeignKey('api.EggPOSInventoryLot', on_delete=models.PROTECT, null=True, blank=True, related_name='stock_usage_allocations')
+    quantity = models.DecimalField(max_digits=15, decimal_places=3)
+    cost = models.DecimalField(max_digits=16, decimal_places=2)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(models.Q(material_lot__isnull=False, finished_lot__isnull=True) | models.Q(material_lot__isnull=True, finished_lot__isnull=False)), name='rn_usage_allocation_one_lot')]

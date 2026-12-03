@@ -11,16 +11,18 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from api.models.egg_pos import EggPOSProduct, EggPOSSupplier
+from api.models.egg_pos import EggPOSProduct, EggPOSSupplier, RetailProductCategory, EggPOSInventoryLot
 from api.models.retail_packaging import (
     RetailInputMaterial, RetailInputLot, RetailPackingRecipe,
-    RetailPackingRecipeLine, RetailPackingRun,
+    RetailPackingRecipeLine, RetailPackingRun, RetailStockUsage,
 )
 from api.services.egg_pos import can_manage
 from api.services.retail_packaging import (
     receive_input, save_recipe_line, remove_recipe_line, pack_finished_goods,
     positive, reverse_input_receipt,
 )
+
+from api.services.retail_stock_usage import record_stock_usage, reverse_stock_usage
 
 
 def _authorized(user):
@@ -34,9 +36,13 @@ def packing_dashboard(request):
         return HttpResponseForbidden('Only RayNoor Retail POS administrators may change materials or packing.')
     if request.method == 'POST':
         try:
-            if not request.user.check_password(request.POST.get('admin_password', '')):
-                raise ValueError('Your admin password is incorrect.')
             action = request.POST.get('action')
+            if action in ('stock_usage', 'reverse_stock_usage'):
+                from api.views.egg_pos import _verify_invoice_admin_password
+                if not _verify_invoice_admin_password(request):
+                    return redirect('egg_pos_packing')
+            elif not request.user.check_password(request.POST.get('admin_password', '')):
+                raise ValueError('Your admin password is incorrect.')
             if action == 'material':
                 code = (request.POST.get('code') or '').strip().upper()
                 name = (request.POST.get('name') or '').strip()
@@ -66,6 +72,22 @@ def packing_dashboard(request):
                     notes=(request.POST.get('notes') or '')[:500],
                 )
                 messages.success(request, f'Created material {obj.code}. For jar + cap, record ONE combined set.')
+            elif action == 'material_settings':
+                material = RetailInputMaterial.objects.get(pk=int(request.POST.get('material_id')))
+                name = (request.POST.get('name') or '').strip()
+                threshold = Decimal(request.POST.get('low_stock_at') or '0')
+                if not name or len(name) > 160:
+                    raise ValueError('Enter a valid material name (up to 160 characters).')
+                if (not threshold.is_finite() or threshold < 0 or threshold >= Decimal('1000000000000')
+                        or threshold != threshold.quantize(Decimal('0.001'))):
+                    raise ValueError('Enter a nonnegative threshold with up to three decimal places.')
+                if material.unit == 'each' and threshold != threshold.to_integral_value():
+                    raise ValueError('Piece-based thresholds must be whole numbers.')
+                material.name = name
+                material.low_stock_at = threshold
+                material.notes = (request.POST.get('notes') or '')[:500]
+                material.save(update_fields=['name', 'low_stock_at', 'notes'])
+                messages.success(request, f'Updated settings for {material.code}. Stock and accounting unchanged.')
             elif action == 'material_role':
                 material = RetailInputMaterial.objects.get(pk=int(request.POST.get('material_id')))
                 new_role = (request.POST.get('packaging_role') or '').strip()
@@ -79,6 +101,18 @@ def packing_dashboard(request):
                 material.packaging_role = new_role
                 material.save(update_fields=['packaging_role'])
                 messages.success(request, f'{material.name} set as {material.get_packaging_role_display()}. Existing material lots are unchanged.')
+            elif action == 'stock_usage':
+                stock_type, separator, stock_id = (request.POST.get('stock_key') or '').partition(':')
+                if not separator or stock_type not in ('material', 'finished'):
+                    raise ValueError('Select a valid stock item.')
+                obj = record_stock_usage(stock_type=stock_type, stock_id=int(stock_id),
+                    quantity=request.POST.get('quantity'), usage_date=request.POST.get('usage_date'),
+                    purpose=request.POST.get('purpose'), notes=request.POST.get('usage_notes'),
+                    token=request.POST.get('token'), user=request.user)
+                messages.success(request, f'Recorded stock usage USE-{obj.pk:06d}: Rs {obj.total_cost:,.2f}. No cash payment.')
+            elif action == 'reverse_stock_usage':
+                obj = reverse_stock_usage(usage_id=int(request.POST.get('usage_id')), reason=request.POST.get('reason'), user=request.user)
+                messages.success(request, f'Reversed USE-{obj.pk:06d} on the original accounting date; source stock restored.')
             elif action == 'receipt':
                 if request.POST.get('cost_mode') == 'total' and not (request.POST.get('total_cost') or '').strip():
                     raise ValueError('Enter the total purchase cost.')
@@ -139,12 +173,51 @@ def packing_dashboard(request):
             return redirect('egg_pos_packing')
 
     mats = list(RetailInputMaterial.objects.all().prefetch_related('lots'))
+    today = timezone.localdate()
+    usable = {}
     for mat in mats:
         mat.balance = sum((lot.quantity_remaining for lot in mat.lots.all()), Decimal('0'))
         mat.stock_value = sum((lot.quantity_remaining * lot.unit_cost for lot in mat.lots.all()), Decimal('0'))
-        mat.is_low = mat.balance <= mat.low_stock_at
+        usable[mat.pk] = sum((lot.quantity_remaining for lot in mat.lots.all()
+                              if not lot.reversed_at and lot.received_date <= today
+                              and (not lot.expiry_date or lot.expiry_date >= today)), Decimal('0')) if mat.is_active else Decimal('0')
+        mat.is_low = usable[mat.pk] <= mat.low_stock_at
+        mat.usable_balance = usable[mat.pk]
     recipes = list(RetailPackingRecipe.objects.select_related('product').prefetch_related('lines__material'))
+    category_names = dict(RetailProductCategory.options())
+    for recipe in recipes:
+        lines = list(recipe.lines.all())
+        recipe.category_name = category_names.get(recipe.product.category, recipe.product.category)
+        recipe.configured = bool(recipe.is_active and recipe.product.is_active and recipe.product.category != 'egg'
+                                 and any(x.material.kind == RetailInputMaterial.INGREDIENT for x in lines)
+                                 and any(x.material.kind == RetailInputMaterial.PACKAGING for x in lines)
+                                 and all(x.qty_per_unit > 0 and x.material.is_active for x in lines))
+        recipe.capacity = int(min(usable.get(x.material_id, Decimal('0')) // x.qty_per_unit for x in lines)) if recipe.configured else 0
+    # Current physical inventory for a client-side estimate; the posting service
+    # independently locks and checks the real FIFO lots and online reservations.
+    usage_choices = {}
+    def usage_lot(lot):
+        return {'quantity': str(lot.quantity_remaining), 'unit_cost': str(lot.unit_cost),
+                'received': lot.received_date.isoformat(), 'expiry': lot.expiry_date.isoformat() if lot.expiry_date else '',
+                'supported': getattr(lot, 'source_type', 'packing') == 'packing'}
+    for m in mats:
+        lots = sorted((l for l in m.lots.all() if l.quantity_remaining > 0 and not l.reversed_at), key=lambda l:(l.received_date,l.pk))
+        if lots:
+            usage_choices[f'material:{m.pk}'] = {'name': f'{m.name} · {m.code}', 'unit': m.unit, 'kind': 'material', 'lots': [usage_lot(l) for l in lots]}
+    finished = EggPOSInventoryLot.objects.filter(quantity_remaining__gt=0).exclude(product__category='egg').select_related('product').order_by('received_date','id')
+    for l in finished:
+        key = f'finished:{l.product_id}'
+        item = usage_choices.setdefault(key, {'name': f'{l.product.name} · {l.product.sku}', 'unit': 'each', 'kind':'finished', 'lots': []})
+        item['lots'].append(usage_lot(l))
+    usage_choices = {key: item for key,item in usage_choices.items() if item['kind']=='material' or any(l['supported'] for l in item['lots'])}
     return render(request, 'api/egg_pos_packing.html', {
+        'usage_choices': usage_choices,
+        'usage_purposes': RetailStockUsage.PURPOSE_CHOICES,
+        'usage_token': uuid4(),
+        'stock_usages': list(RetailStockUsage.objects.select_related('material','product','created_by','reversed_by').prefetch_related('allocations__material_lot','allocations__finished_lot').order_by('-usage_date','-id')[:50]),
+        'recipe_categories': sorted({r.category_name for r in recipes}),
+        'material_value': sum((m.stock_value for m in mats), Decimal('0')),
+        'low_count': sum(m.is_low for m in mats),
         'today': timezone.localdate(),
         'materials': mats,
         'suppliers': list(EggPOSSupplier.objects.filter(is_active=True).order_by('name')),

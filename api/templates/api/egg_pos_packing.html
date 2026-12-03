@@ -28,26 +28,16 @@
 .rp-pager button:disabled{opacity:.4;cursor:not-allowed}
 .rp-material-table tbody tr[hidden]{display:none}
 @media(max-width:550px){.rp-browser-actions,.rp-material-filters{gap:5px}.rp-material-filter{padding:7px 9px}.rp-browser-stats{width:100%}}
+[data-rn-panel][hidden], [data-rn-recipe][hidden]{display:none!important}
+.rn-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.rn-nav button{padding:11px 16px;border:1px solid #d5e5eb;background:white;border-radius:10px;color:#31596c;cursor:pointer;font-weight:700}.rn-nav button[aria-pressed=true]{background:#128454;color:white;border-color:#128454}.rn-recipe{border:1px solid #dce7ef;border-radius:12px;margin:9px 0;padding:12px}.rn-recipe summary,.rn-settings summary{cursor:pointer;color:#126948;font-weight:700}.rn-recipe summary span{display:inline-block;margin-left:10px;font-size:11px;color:#667c8a}.rn-settings form{margin-top:10px}.rn-settings input,.rn-settings textarea{width:100%;max-width:290px;box-sizing:border-box}.rn-settings label{display:block;margin-top:6px}.rn-settings{margin-top:8px}.rn-tools{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.rn-tools input,.rn-tools select{border:1px solid #c9dce5;border-radius:8px;padding:10px;min-width:160px}.rn-tools input{flex:1}.rn-recipe .rp-inline{flex-wrap:wrap}
 </style>
 <div class="rp-title"><div><h2><i class="fa-solid fa-box-open"></i> Packing Materials &amp; Production</h2><p>Purchase jars-with-caps, pouches, labels and bulk contents as inventory; turn them into finished retail stock when physically packed.</p></div><a href="{% url 'egg_pos_inventory' %}">← Retail Inventory</a></div>
 <div class="rp-note"><strong>Important:</strong> A jar supplied with its cap is <strong>ONE packaging item</strong>. Record 100 jars with caps as <strong>100 sets</strong>; use 1 set in each finished jar recipe. Do not add the cap again. These purchases are <strong>inventory assets</strong>, not Admin Expenses. An already-filled supplier ghee jar must use your normal Stock In process, not be produced a second time here.</div>
 <div class="rp-kpis"><div class="rp-kpi"><small>Raw &amp; packing material types</small><strong>{{ materials|length }}</strong></div><div class="rp-kpi"><small>Product packing recipes</small><strong>{{ recipes|length }}</strong></div><div class="rp-kpi"><small>Recent packing batches</small><strong>{{ runs|length }}</strong></div></div>
-<div class="rp-grid">
-  <section class="rp-card"><h3>1. Create material</h3><p class="tip">Examples: HONEY-JAR-500-CAP (piece/set); POUCH-CHILLI-250 (piece); BULK-HONEY (grams); COW-GHEE-LABEL (piece).</p>
-    <form method="post" class="rp-form" id="rp-material-create-form">{% csrf_token %}<input type="hidden" name="action" value="material">
-      <div class="rp-field"><label>Material SKU</label><input name="code" maxlength="45" required placeholder="HONEY-JAR-500-CAP"></div>
-      <div class="rp-field"><label>Material Name</label><input name="name" required maxlength="160" placeholder="500g jar with cap"></div>
-      <div class="rp-field"><label>Material Type</label><select name="kind" id="rp-material-kind"><option value="packaging">Packaging</option><option value="ingredient">Bulk ingredient / contents</option></select></div>
-      <div class="rp-field" id="rp-packaging-role"><label>Packaging purpose</label><select name="packaging_role"><option value="container">Jar / Pouch (jar includes cap)</option><option value="label">Label / Sticker</option></select></div>
-      <div class="rp-field"><label>Count Unit</label><select name="unit"><option value="each">Piece / set</option><option value="g">Gram (g)</option><option value="ml">Millilitre (ml)</option></select></div>
-      <div class="rp-field"><label>Low stock alert at</label><input name="low_stock_at" type="number" min="0" step="0.001" value="10"></div>
-      <div class="rp-field"><label>Admin Password</label><input name="admin_password" type="password" required autocomplete="new-password"></div>
-      <div class="rp-field full"><label>Notes</label><input name="notes" placeholder="Cap included in jar set, bottle material, colour, dimensions..."></div>
-      <div class="rp-field full"><button class="rp-btn">Save Material</button></div>
-    </form>
-    <p class="tip" style="margin-top:12px">If you previously added a label as generic packaging, change its purpose in Material Balances below. One jar-with-cap counts as one complete piece.</p>
-  </section>
-  <section class="rp-card"><h3>2. Purchase / receive materials</h3><p class="tip">Purchase 100 sets once. Use the supplier price per <b>piece/set</b>, or cost per <b>gram/ml</b> of bulk ingredient. Supplier credit creates a payable; cash/bank reduces company funds.</p>
+<nav class="rn-nav" aria-label="Production sections"><button type="button" data-rn-tab="overview" aria-pressed="false">Overview</button><button type="button" data-rn-tab="materials" aria-pressed="false">Materials</button><button type="button" data-rn-tab="purchases" aria-pressed="false">Purchases</button><button type="button" data-rn-tab="recipes" aria-pressed="false">Recipes</button><button type="button" data-rn-tab="production" aria-pressed="false">Production</button><button type="button" data-rn-tab="history" aria-pressed="false">Batch History</button><button type="button" data-rn-tab="usage" aria-pressed="false">Stock Usage</button></nav>
+<section class="rp-card" data-rn-panel="overview"><h3>Inventory overview</h3><p class="tip">Current material stock value: <strong>Rs {{ material_value|floatformat:2|intcomma }}</strong> · {{ low_count }} low-stock materials.</p><p class="tip">Use Materials to edit warning levels, Recipes to manage ingredients, and Production to post batches. Capacity is an estimate for today, before additional losses; shared stock is not reserved.</p><button type="button" class="rp-btn outline" data-rn-jump="recipes">View recipe capacity</button></section>
+
+  <section class="rp-card" data-rn-panel="purchases"><h3>2. Purchase / receive materials</h3><p class="tip">Purchase 100 sets once. Use the supplier price per <b>piece/set</b>, or cost per <b>gram/ml</b> of bulk ingredient. Supplier credit creates a payable; cash/bank reduces company funds.</p>
     <form method="post" class="rp-form" id="rn-receipt-form" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="receipt"><input type="hidden" name="token" value="{{ receipt_token }}">
       <div class="rp-field full"><label>Material</label><select name="material_id" required><option value="">Select material</option>{% for m in materials %}{% if m.is_active %}<option value="{{ m.pk }}">{{ m.code }} — {{ m.name }} ({{ m.get_unit_display }})</option>{% endif %}{% endfor %}</select></div>
       <div class="rp-field full"><label>Supplier</label><select name="supplier_id" required><option value="">Select supplier</option>{% for s in suppliers %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></div>
@@ -66,7 +56,7 @@
       <script>(function(){const f=document.getElementById('rn-receipt-form'), q=f.elements.quantity,t=f.elements.total_cost,u=f.elements.unit_cost,m=f.elements.cost_mode,p=document.getElementById('rn-cost-preview');function sync(){const total=m.value==='total';t.readOnly=!total;u.readOnly=total;t.required=total;u.required=!total;const n=Number(q.value);if(total){u.value=n>0&&t.value?(Number(t.value)/n).toFixed(6):'';}else{t.value=n>0&&u.value?(n*Number(u.value)).toFixed(2):'';}p.textContent=n>0&&t.value?'Receipt total: Rs '+t.value+' | Unit cost: Rs '+u.value:'Enter quantity and purchase cost.';}[q,t,u].forEach(e=>e.addEventListener('input',sync));m.addEventListener('change',sync);sync();})();</script>
     </form>
   </section>
-  <section class="rp-card"><h3>3. Bulk contents (once per product)</h3><p class="tip"><b>Jars, pouches and labels are set directly on <a href="{% url 'egg_pos_products' %}">Product Master</a>.</b> Here, link the actual contents (e.g., 500 grams of bulk honey for one 500g jar). One container or label SKU can be shared by many finished products. Check old manually added packaging lines to avoid duplicate deductions.</p>
+  <section class="rp-card" data-rn-panel="recipes"><h3>3. Bulk contents (once per product)</h3><p class="tip"><b>Jars, pouches and labels are set directly on <a href="{% url 'egg_pos_products' %}">Product Master</a>.</b> Here, link the actual contents (e.g., 500 grams of bulk honey for one 500g jar). One container or label SKU can be shared by many finished products. Check old manually added packaging lines to avoid duplicate deductions.</p>
     <form method="post" class="rp-form">{% csrf_token %}<input type="hidden" name="action" value="recipe_line">
       <div class="rp-field full"><label>Finished retail SKU</label><select name="product_id" required><option value="">Choose finished product</option>{% for p in products %}<option value="{{ p.pk }}">{{ p.name }} · {{ p.sku }}</option>{% endfor %}</select></div>
       <div class="rp-field full"><label>Bulk contents</label><select name="material_id" required><option value="">Choose ingredient</option>{% for m in materials %}{% if m.is_active and m.kind == "ingredient" %}<option value="{{ m.pk }}">{{ m.code }} · {{ m.name }} ({{ m.unit }})</option>{% endif %}{% endfor %}</select></div>
@@ -75,12 +65,15 @@
       <div class="rp-field full"><button class="rp-btn outline">Save Bulk Contents</button></div>
     </form>
     <div class="rp-separator"><h3 style="font-size:14px">Product packaging and contents</h3>
-      {% for r in recipes %}<div class="rp-line"><strong>{{ r.product.name }}</strong>
-      {% for x in r.lines.all %}<div class="rp-inline" style="padding:5px 0 0"><span>{{ x.material.name }}: <b>{{ x.qty_per_unit|floatformat:'-3' }}</b> {{ x.material.unit }} / unit</span><form method="post">{% csrf_token %}<input type="hidden" name="action" value="recipe_remove"><input type="hidden" name="line_id" value="{{ x.pk }}"><input style="width:115px;font-size:10px;padding:5px" type="password" name="admin_password" placeholder="Admin password" required><button type="submit">Remove</button></form></div>{% endfor %}</div>
+      <div class="rn-tools"><input type="search" id="rn-recipe-search" placeholder="Search product, SKU or ingredient" aria-label="Search recipes"><select id="rn-recipe-category" aria-label="Recipe category"><option value="">All categories</option>{% for category in recipe_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></div>
+      <p class="rp-small">Capacity uses all usable recipe components today; excludes extra wastage. Shared ingredients are not reserved across recipes.</p>
+      {% for r in recipes %}<details class="rn-recipe" data-rn-recipe data-category="{{ r.category_name }}" data-search="{{ r.product.name }} {{ r.product.sku }} {% for x in r.lines.all %}{{ x.material.name }} {{ x.material.code }} {% endfor %}"><summary>{{ r.product.name }} <span>{{ r.category_name }} · {{ r.lines.all|length }} components · {% if r.configured %}Can produce {{ r.capacity }} units{% else %}Recipe incomplete or inactive{% endif %}</span></summary><p class="rp-small">{{ r.product.sku }} · Packaging changes: <a href="{% url 'egg_pos_products' %}">Product Master</a></p>
+      {% for x in r.lines.all %}<div class="rp-inline rp-line"><span>{{ x.material.name }}: <b>{{ x.qty_per_unit|floatformat:'-3' }}</b> {{ x.material.unit }} / unit</span>{% if x.material_id == r.primary_packaging_material_id or x.material_id == r.primary_label_material_id %}<span class="rp-small">Managed in Product Master</span>{% else %}<details class="rn-settings"><summary>Remove ingredient</summary><form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="recipe_remove"><input type="hidden" name="line_id" value="{{ x.pk }}"><input type="password" name="admin_password" autocomplete="new-password" placeholder="Admin password" required><button type="submit">Remove</button></form></details>{% endif %}</div>{% endfor %}</details>
       {% empty %}<p class="rp-small">No recipes yet.</p>{% endfor %}
+      <div class="rp-pager"><span id="rn-recipe-count" aria-live="polite"></span><div><button type="button" id="rn-recipe-prev">Previous</button> <button type="button" id="rn-recipe-next">Next</button></div></div>
     </div>
   </section>
-  <section class="rp-card"><h3>4. Record finished packing</h3><p class="tip">On physical packing, FIFO consumes materials and bulk contents and creates a new sellable POS lot with their combined cost. This is <b>not</b> a sales invoice.</p>
+  <section class="rp-card" data-rn-panel="production"><h3>4. Record finished packing</h3><p class="tip">On physical packing, FIFO consumes materials and bulk contents and creates a new sellable POS lot with their combined cost. This is <b>not</b> a sales invoice.</p>
     <form method="post" class="rp-form">{% csrf_token %}<input type="hidden" name="action" value="packing"><input type="hidden" name="token" value="{{ packing_token }}">
       <div class="rp-field full"><label>Recipe / Finished SKU</label><select name="product_id" id="rn-packing-product" required><option value="">Select recipe</option>{% for r in recipes %}<option value="{{ r.product_id }}">{{ r.product.name }} · {{ r.product.sku }}</option>{% endfor %}</select></div>
       <div class="rp-field"><label>Number of Finished Units</label><input type="number" name="quantity" min="1" step="1" required placeholder="30"></div>
@@ -102,8 +95,7 @@
     </form>
     <p class="rp-note" style="margin-top:16px"><b>Safety:</b> Packing is blocked when any material or ingredient is short, expired or absent from the recipe. Packaging-only recipes cannot create phantom filled jars. Current version does not include reversing posted packing batches.</p>
   </section>
-</div>
-<section class="rp-card" id="rp-material-browser">
+<section class="rp-card" id="rp-material-browser" data-rn-panel="materials">
   <div class="rp-browser-head">
     <div><h3>Material Balances</h3><p class="tip">Search or filter your existing jars, pouches, labels and ingredients. All materials still use the same FIFO inventory and accounting records.</p></div>
     <div class="rp-browser-stats" aria-label="Material inventory summary">
@@ -135,15 +127,15 @@
   <div class="rp-table rp-material-table"><table><thead><tr><th>Material</th><th>Type / Purpose</th><th>Available</th><th>Stock Value</th><th>Warning</th></tr></thead><tbody id="rp-material-rows">
   {% for m in materials %}<tr data-rp-material="1" data-rp-kind="{{ m.kind }}" data-rp-role="{{ m.packaging_role }}" data-rp-search="{{ m.code }} {{ m.name }}" data-rp-low="{% if m.is_low %}1{% else %}0{% endif %}" data-rp-value="{{ m.stock_value|unlocalize }}"><td><strong>{{ m.code }}</strong><br><span class="rp-small">{{ m.name }}</span></td>
   <td>{{ m.get_kind_display }}{% if m.kind == 'packaging' %} · {{ m.get_packaging_role_display }}
-  <form method="post" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">{% csrf_token %}
+  <details class="rn-settings"><summary>Change purpose</summary><form method="post" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">{% csrf_token %}
     <input type="hidden" name="action" value="material_role"><input type="hidden" name="material_id" value="{{ m.pk }}">
     <select name="packaging_role" aria-label="Material purpose" style="min-width:130px;font-size:11px;padding:4px;border-radius:6px;border:1px solid #cbd5e1">
       <option value="container" {% if m.packaging_role == 'container' %}selected{% endif %}>Jar / Pouch</option>
       <option value="label" {% if m.packaging_role == 'label' %}selected{% endif %}>Label / Sticker</option>
     </select><input name="admin_password" type="password" required placeholder="Admin password" style="width:105px;font-size:11px;padding:4px;border:1px solid #cbd5e1;border-radius:6px">
     <button class="rp-btn outline" style="padding:5px 8px" type="submit">Set</button>
-  </form>{% endif %}</td>
-  <td><strong>{{ m.balance|floatformat:'-3' }} {{ m.unit }}</strong></td><td>Rs {{ m.stock_value|floatformat:2|intcomma }}</td><td>{% if m.is_low %}<span class="rp-pill low">Low stock</span>{% else %}<span class="rp-pill">Available</span>{% endif %}</td></tr>
+  </form></details>{% endif %}</td>
+  <td><strong>{{ m.balance|floatformat:'-3' }} {{ m.unit }}</strong></td><td>Rs {{ m.stock_value|floatformat:2|intcomma }}</td><td>{% if m.is_low %}<span class="rp-pill low">Low stock</span>{% else %}<span class="rp-pill">Available</span>{% endif %}<div class="rp-small">Minimum: {{ m.low_stock_at|floatformat:'-3' }} {{ m.unit }} · Usable today: {{ m.usable_balance|floatformat:'-3' }}</div><details class="rn-settings"><summary>Edit material settings</summary><form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="material_settings"><input type="hidden" name="material_id" value="{{ m.pk }}"><label>Material name<input name="name" value="{{ m.name }}" maxlength="160" required></label><label>Low stock threshold ({{ m.unit }})<input name="low_stock_at" type="number" min="0" step="{% if m.unit == 'each' %}1{% else %}0.001{% endif %}" value="{{ m.low_stock_at|unlocalize }}" required></label><label>Notes<textarea name="notes" maxlength="500">{{ m.notes }}</textarea></label><label>Admin password<input name="admin_password" type="password" autocomplete="new-password" required></label><button class="rp-btn outline" type="submit">Save settings</button></form></details></td></tr>
   {% empty %}<tr id="rp-empty-original"><td colspan="5">Create your first material above, e.g. Honey Jar 250g with cap or Aluminium Pouch 250g.</td></tr>{% endfor %}
   <tr id="rp-material-no-matches" hidden><td colspan="5" style="padding:22px;text-align:center;color:#678397">No materials match your search or selected filter.</td></tr>
   </tbody></table></div>
@@ -152,10 +144,69 @@
     <div style="display:flex;gap:8px;align-items:center"><button type="button" id="rp-material-prev">← Previous</button><span class="rp-small" id="rp-material-page">Page 1 of 1</span><button type="button" id="rp-material-next">Next →</button></div>
   </div>
 </section>
-<div class="rp-grid">
-<section class="rp-card"><h3>Recent Material Receipts</h3><p class="tip">Reverse incorrect unused receipts before entering replacements. Reversal corrects the original accounting date and retains audit history. It is not a supplier return or real refund.</p><div class="rp-table"><table><thead><tr><th>When / Ref</th><th>Item / Supplier</th><th>Received / Available</th><th>Cost</th><th>Method</th><th>Status / Correction</th></tr></thead><tbody>{% for x in receipts %}<tr><td>{{ x.received_date|date:'d M Y' }}<br>MAT-{{ x.pk }}{% if x.reference %}<br>{{ x.reference }}{% endif %}</td><td><strong>{{ x.material.code }}</strong><br>{{ x.supplier.name }}</td><td>{{ x.quantity_received|floatformat:'-3' }} {{ x.material.unit }}<br>Available: {{ x.quantity_remaining|floatformat:'-3' }}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}<br>Unit: {{ x.unit_cost|floatformat:'-6' }}</td><td>{{ x.get_payment_method_display }}</td><td>{% if x.reversed_at %}<strong>Reversed</strong><br>{{ x.reversed_at|date:'d M Y H:i' }} · {{ x.reversed_by }}<br>{{ x.reversal_reason }}{% elif x.quantity_remaining != x.quantity_received %}<span class="rp-small">Used in production — locked</span>{% else %}<details><summary style="cursor:pointer;color:#a34a14">Reverse incorrect receipt</summary><form method="post" class="rp-form" autocomplete="off" onsubmit="return confirm('Reverse this erroneous receipt on its original date? This will remove stock and offset the original accounting journal.');">{% csrf_token %}<input type="hidden" name="action" value="reverse_receipt"><input type="hidden" name="receipt_id" value="{{ x.pk }}"><div class="rp-field full"><label>Correction reason</label><textarea name="reason" minlength="12" maxlength="500" required></textarea></div><div class="rp-field full"><label>Admin password</label><input name="admin_password" type="password" autocomplete="new-password" required></div><div class="rp-field full"><button class="rp-btn warn">Reverse receipt</button></div></form></details>{% endif %}</td></tr>{% empty %}<tr><td colspan="6">No purchases yet.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="rp-card"><h3>Finished Production History</h3><div class="rp-table"><table><thead><tr><th>When</th><th>SKU / Lot</th><th>Units</th><th>Material consumed / normal loss</th><th>Total Cost</th></tr></thead><tbody>{% for x in runs %}<tr><td>{{ x.packed_date|date:'d M Y' }}</td><td><strong>{{ x.product.sku }}</strong><br><span class="rp-small">{{ x.finished_lot.lot_code }}</span></td><td>{{ x.quantity }}</td><td>{% for u in x.material_usage %}<div>{{ u.material }}: {{ u.consumed }} {{ u.unit }} (loss {{ u.normal_loss }})</div>{% empty %}<span class="rp-small">Legacy run</span>{% endfor %}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td colspan="5">No finished product packing recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
-</div>
+  <section class="rp-card" data-rn-panel="materials" id="rn-create-material"><h3>1. Create material</h3><p class="tip">Examples: HONEY-JAR-500-CAP (piece/set); POUCH-CHILLI-250 (piece); BULK-HONEY (grams); COW-GHEE-LABEL (piece).</p>
+    <form method="post" class="rp-form" id="rp-material-create-form">{% csrf_token %}<input type="hidden" name="action" value="material">
+      <div class="rp-field"><label>Material SKU</label><input name="code" maxlength="45" required placeholder="HONEY-JAR-500-CAP"></div>
+      <div class="rp-field"><label>Material Name</label><input name="name" required maxlength="160" placeholder="500g jar with cap"></div>
+      <div class="rp-field"><label>Material Type</label><select name="kind" id="rp-material-kind"><option value="packaging">Packaging</option><option value="ingredient">Bulk ingredient / contents</option></select></div>
+      <div class="rp-field" id="rp-packaging-role"><label>Packaging purpose</label><select name="packaging_role"><option value="container">Jar / Pouch (jar includes cap)</option><option value="label">Label / Sticker</option></select></div>
+      <div class="rp-field"><label>Count Unit</label><select name="unit"><option value="each">Piece / set</option><option value="g">Gram (g)</option><option value="ml">Millilitre (ml)</option></select></div>
+      <div class="rp-field"><label>Low stock alert at</label><input name="low_stock_at" type="number" min="0" step="0.001" value="10"></div>
+      <div class="rp-field"><label>Admin Password</label><input name="admin_password" type="password" required autocomplete="new-password"></div>
+      <div class="rp-field full"><label>Notes</label><input name="notes" placeholder="Cap included in jar set, bottle material, colour, dimensions..."></div>
+      <div class="rp-field full"><button class="rp-btn">Save Material</button></div>
+    </form>
+    <p class="tip" style="margin-top:12px">If you previously added a label as generic packaging, change its purpose in Material Balances below. One jar-with-cap counts as one complete piece.</p>
+  </section>
+<section class="rp-card" data-rn-panel="purchases"><h3>Recent Material Receipts</h3><p class="tip">Reverse incorrect unused receipts before entering replacements. Reversal corrects the original accounting date and retains audit history. It is not a supplier return or real refund.</p><div class="rp-table"><table><thead><tr><th>When / Ref</th><th>Item / Supplier</th><th>Received / Available</th><th>Cost</th><th>Method</th><th>Status / Correction</th></tr></thead><tbody>{% for x in receipts %}<tr><td>{{ x.received_date|date:'d M Y' }}<br>MAT-{{ x.pk }}{% if x.reference %}<br>{{ x.reference }}{% endif %}</td><td><strong>{{ x.material.code }}</strong><br>{{ x.supplier.name }}</td><td>{{ x.quantity_received|floatformat:'-3' }} {{ x.material.unit }}<br>Available: {{ x.quantity_remaining|floatformat:'-3' }}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}<br>Unit: {{ x.unit_cost|floatformat:'-6' }}</td><td>{{ x.get_payment_method_display }}</td><td>{% if x.reversed_at %}<strong>Reversed</strong><br>{{ x.reversed_at|date:'d M Y H:i' }} · {{ x.reversed_by }}<br>{{ x.reversal_reason }}{% elif x.quantity_remaining != x.quantity_received %}<span class="rp-small">Used in production — locked</span>{% else %}<details><summary style="cursor:pointer;color:#a34a14">Reverse incorrect receipt</summary><form method="post" class="rp-form" autocomplete="off" onsubmit="return confirm('Reverse this erroneous receipt on its original date? This will remove stock and offset the original accounting journal.');">{% csrf_token %}<input type="hidden" name="action" value="reverse_receipt"><input type="hidden" name="receipt_id" value="{{ x.pk }}"><div class="rp-field full"><label>Correction reason</label><textarea name="reason" minlength="12" maxlength="500" required></textarea></div><div class="rp-field full"><label>Admin password</label><input name="admin_password" type="password" autocomplete="new-password" required></div><div class="rp-field full"><button class="rp-btn warn">Reverse receipt</button></div></form></details>{% endif %}</td></tr>{% empty %}<tr><td colspan="6">No purchases yet.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="rp-card" data-rn-panel="usage">
+  <h3>Stock Usage &amp; Adjustments</h3>
+  <p class="tip">Record free samples, promotional packs, testing, consumed product trials, damage or owner use. Stock is deducted at FIFO cost; no sale, supplier invoice or cash payment is created. Use Production instead for saleable products.</p>
+  <div class="rp-note">For now, supports raw ingredients, packaging and RayNoor-packed non-egg finished stock. Purchased finished goods and eggs stay in their existing workflows. The date is the actual usage date; availability is checked against current source lots.</div>
+  <form method="post" id="rn-usage-form" class="rp-form" autocomplete="off">{% csrf_token %}
+    <input type="hidden" name="action" value="stock_usage"><input type="hidden" name="token" value="{{ usage_token }}">
+    <div class="rp-field full"><label for="rn-usage-item">Select stock item</label><select name="stock_key" id="rn-usage-item" required><option value="">Choose material or finished product</option><optgroup label="Raw materials &amp; packaging">{% for key,item in usage_choices.items %}{% if item.kind == 'material' %}<option value="{{ key }}">{{ item.name }}</option>{% endif %}{% endfor %}</optgroup><optgroup label="RayNoor-packed finished products">{% for key,item in usage_choices.items %}{% if item.kind == 'finished' %}<option value="{{ key }}">{{ item.name }}</option>{% endif %}{% endfor %}</optgroup></select></div>
+    <div class="rp-field"><label for="rn-usage-purpose">Purpose</label><select name="purpose" id="rn-usage-purpose" required>{% for key,label in usage_purposes %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="rp-field"><label for="rn-usage-date">Actual usage date</label><input type="date" id="rn-usage-date" name="usage_date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required></div>
+    <div class="rp-field"><label for="rn-usage-qty">Quantity consumed <span id="rn-usage-unit"></span></label><input id="rn-usage-qty" name="quantity" type="number" step="0.001" min="0.001" required></div>
+    <div class="rp-field"><label>Physical eligible stock / estimated FIFO cost</label><div class="rp-note" id="rn-usage-preview" aria-live="polite" style="margin:0">Choose an item and enter the actual quantity.</div></div>
+    <div class="rp-field full"><label for="rn-usage-notes">Usage description / recipient</label><textarea id="rn-usage-notes" name="usage_notes" maxlength="500" required placeholder="e.g. Free product samples distributed to customers"></textarea></div>
+    <div class="rp-field full"><label>Confirm admin password</label><input name="admin_password" type="password" autocomplete="new-password" required></div>
+    <div class="rp-field full"><button class="rp-btn" type="submit">Post Stock Usage</button><small class="rp-small">Actual FIFO cost and available stock are verified again on the server. Reserved online stock cannot be used.</small></div>
+  </form>
+  {{ usage_choices|json_script:"rn-usage-data" }}
+  <script>
+  (function(){
+    const form=document.getElementById('rn-usage-form'), data=JSON.parse(document.getElementById('rn-usage-data').textContent), preview=document.getElementById('rn-usage-preview');
+    const item=form.elements.stock_key, qty=form.elements.quantity, purpose=form.elements.purpose, date=form.elements.usage_date;
+    function update(){
+      const selected=data[item.value]; if(!selected){preview.textContent='Choose an item and enter the actual quantity.';return;}
+      const whole=selected.unit==='each';qty.step=whole?'1':'0.001';qty.min=qty.step;document.getElementById('rn-usage-unit').textContent='('+selected.unit+')';
+      let n=Number(qty.value), remaining=n, cost=0, supported=true, available=0;
+      const lots=selected.lots.filter(l=>l.received<=date.value && (purpose.value==='expired'?l.expiry&&l.expiry<date.value:purpose.value==='damage'||!l.expiry||l.expiry>=date.value));
+      lots.forEach(l=>{const a=Number(l.quantity);available+=a;if(remaining>0){const take=Math.min(remaining,a);if(!l.supported)supported=false;cost+=Math.round(take*Number(l.unit_cost)*100)/100;remaining-=take;}});
+      const stock='Eligible physical stock: '+Number(available.toFixed(3))+' '+selected.unit+'. ';
+      if(!(n>0)){preview.textContent=stock+'Enter quantity.';return;}
+      if(whole&&!Number.isInteger(n)){preview.textContent=stock+'Enter whole units.';return;}
+      if(remaining>0.0000001){preview.textContent=stock+'Insufficient stock.';return;}
+      if(!supported){preview.textContent=stock+'An older purchased lot is outside this workflow.';return;}
+      preview.textContent=stock+'Estimated cost Rs '+cost.toFixed(2)+' · remaining '+Number((available-n).toFixed(3))+' '+selected.unit+'.'+(selected.kind==='finished'?' Before online reservation checks.':'');
+    }
+    [item,qty,purpose,date].forEach(el=>{el.addEventListener('change',update);el.addEventListener('input',update);});update();
+    form.addEventListener('submit',function(e){if(!confirm('Post this non-sale stock consumption? Confirm the actual quantity and purpose.'))e.preventDefault();});
+  })();
+  </script>
+</section>
+<section class="rp-card" data-rn-panel="usage">
+  <h3>Stock Usage History</h3><p class="tip">Latest 50 entries, including corrections. Reverse only incorrect records; never restore physically distributed samples.</p>
+  <div class="rp-table"><table><thead><tr><th>Date / reference</th><th>Item / purpose</th><th>Quantity</th><th>FIFO cost</th><th>Status / audit</th></tr></thead><tbody>
+  {% for x in stock_usages %}<tr><td>{{ x.usage_date|date:'d M Y' }}<br>USE-{{ x.pk }}<br><span class="rp-small">{{ x.created_by }}</span></td><td><strong>{% if x.material %}{{ x.material.name }}{% else %}{{ x.product.name }}{% endif %}</strong><br>{{ x.get_purpose_display }}<br>{{ x.notes }}</td><td>{{ x.quantity|floatformat:'-3' }} {{ x.unit }}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}<details><summary>FIFO lots</summary>{% for a in x.allocations.all %}<div>{% if a.material_lot %}MAT-{{ a.material_lot_id }}{% else %}{{ a.finished_lot.lot_code }}{% endif %}: {{ a.quantity|floatformat:'-3' }} {{ x.unit }} · Rs {{ a.cost|floatformat:2 }}</div>{% endfor %}</details></td><td>
+    {% if x.reversed_at %}<span class="rp-pill low">Reversed</span><br>{{ x.reversed_by }} · {{ x.reversed_at|date:'d M Y H:i' }}<br>{{ x.reversal_reason }}{% else %}<span class="rp-pill">Posted</span><details><summary style="cursor:pointer;color:#a34a14">Reverse incorrect entry</summary><form method="post" class="rp-form" autocomplete="off" onsubmit="return confirm('Reverse this erroneous usage on its original date and restore its source stock?');">{% csrf_token %}<input type="hidden" name="action" value="reverse_stock_usage"><input type="hidden" name="usage_id" value="{{ x.pk }}"><div class="rp-field full"><label>Correction reason</label><textarea name="reason" minlength="12" maxlength="500" required></textarea></div><div class="rp-field full"><label>Admin password</label><input name="admin_password" type="password" autocomplete="new-password" required></div><div class="rp-field full"><button type="submit" class="rp-btn warn">Reverse usage</button></div></form></details>{% endif %}
+  </td></tr>{% empty %}<tr><td colspan="5">No stock usage recorded yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="rp-card" data-rn-panel="history"><h3>Finished Production History</h3><div class="rp-table"><table><thead><tr><th>When</th><th>SKU / Lot</th><th>Units</th><th>Material consumed / normal loss</th><th>Total Cost</th></tr></thead><tbody>{% for x in runs %}<tr><td>{{ x.packed_date|date:'d M Y' }}</td><td><strong>{{ x.product.sku }}</strong><br><span class="rp-small">{{ x.finished_lot.lot_code }}</span></td><td>{{ x.quantity }}</td><td>{% for u in x.material_usage %}<div>{{ u.material }}: {{ u.consumed }} {{ u.unit }} (loss {{ u.normal_loss }})</div>{% empty %}<span class="rp-small">Legacy run</span>{% endfor %}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td colspan="5">No finished product packing recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
 <script>
 (function () {
   'use strict';
@@ -251,6 +302,17 @@
     const sku = createForm.querySelector('[name="code"]');
     if (sku) sku.focus({preventScroll:true});
   }));
+})();
+</script>
+<script>
+(function(){
+ const tabs=Array.from(document.querySelectorAll('[data-rn-tab]')), panels=Array.from(document.querySelectorAll('[data-rn-panel]'));
+ function activate(key){if(!tabs.some(t=>t.dataset.rnTab===key))key='overview';tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.rnTab===key)));panels.forEach(p=>p.hidden=p.dataset.rnPanel!==key);try{sessionStorage.setItem('rn-production-tab',key)}catch(e){}}
+ let start='overview';try{start=sessionStorage.getItem('rn-production-tab')||start}catch(e){} activate(start);
+ tabs.forEach(t=>t.addEventListener('click',()=>activate(t.dataset.rnTab)));document.querySelectorAll('[data-rn-jump]').forEach(t=>t.addEventListener('click',()=>activate(t.dataset.rnJump)));
+ const rows=Array.from(document.querySelectorAll('[data-rn-recipe]')),q=document.getElementById('rn-recipe-search'),cat=document.getElementById('rn-recipe-category'),prev=document.getElementById('rn-recipe-prev'),next=document.getElementById('rn-recipe-next');let page=1;
+ function render(){const matches=rows.filter(r=>(!cat.value||r.dataset.category===cat.value)&&r.dataset.search.toLowerCase().includes(q.value.trim().toLowerCase()));const pages=Math.max(1,Math.ceil(matches.length/10));page=Math.min(pages,Math.max(1,page));rows.forEach(r=>r.hidden=true);matches.slice((page-1)*10,page*10).forEach(r=>r.hidden=false);prev.disabled=page===1;next.disabled=page===pages;document.getElementById('rn-recipe-count').textContent=matches.length+' matching recipes · Page '+page+' of '+pages;}
+ q.addEventListener('input',()=>{page=1;render()});cat.addEventListener('change',()=>{page=1;render()});prev.addEventListener('click',()=>{page--;render()});next.addEventListener('click',()=>{page++;render()});render();
 })();
 </script>
 {% endblock %}

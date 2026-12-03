@@ -8,12 +8,13 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from api.models.egg_pos import EggPOSInventoryLot, EggPOSProduct, EggPOSSupplier
 from api.models.retail_packaging import (
     RetailInputMaterial, RetailInputLot, RetailPackingRecipe,
-    RetailPackingRecipeLine, RetailPackingRun, RetailPackingConsumption,
+    RetailPackingRecipeLine, RetailPackingRun, RetailPackingConsumption, RetailStockUsageAllocation,
 )
 from api.services.accounting import line, post_entry, money, normal_account_balance
 
@@ -46,6 +47,23 @@ def parse_date(raw, label):
 def validate_quantity(material, qty):
     if material.unit == 'each' and qty != qty.to_integral_value():
         raise ValueError(f'{material.name} must be counted in whole pieces/sets.')
+
+
+def input_lot_consumption_cost(lot, quantity):
+    """Use FIFO unit cost; on final depletion absorb the exact remaining cents.
+
+    Caller must hold the lot lock. Include previous packing and non-sale usage
+    postings (excluding reversed usages) so the lot cannot leave rounding value
+    in the ledger when its physical quantity reaches zero.
+    """
+    packed = lot.packing_consumptions.aggregate(total=Sum('cost'))['total'] or ZERO
+    used = RetailStockUsageAllocation.objects.filter(material_lot=lot, usage__reversed_at__isnull=True).aggregate(total=Sum('cost'))['total'] or ZERO
+    remaining_value = money(lot.total_cost - packed - used)
+    if remaining_value < 0:
+        raise ValueError(f'Material receipt MAT-{lot.pk} has a negative remaining book value. Reconcile it before using more stock.')
+    if quantity == lot.quantity_remaining:
+        return remaining_value
+    return min(remaining_value, money(quantity * lot.unit_cost))
 
 
 @transaction.atomic
@@ -305,7 +323,7 @@ def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes
             take = min(remaining, lot.quantity_remaining)
             if take <= 0:
                 continue
-            used_cost = money(take * lot.unit_cost)
+            used_cost = input_lot_consumption_cost(lot, take)
             picks.append((lot, take, used_cost))
             remaining -= take
             if remaining <= 0:
