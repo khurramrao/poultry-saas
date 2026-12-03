@@ -14,7 +14,7 @@ class OnlineOfferSetupForm(forms.ModelForm):
         model = OnlineOffer
         fields = ('product', 'pack_size', 'title', 'description', 'seo_title', 'seo_description', 'egg_weight_label', 'price_per_pack', 'photo_fit', 'photo_position', 'photo_alt', 'sort_order', 'is_active', 'prebooking_enabled')
         labels = {
-            'product': 'Existing RayNoor POS product', 'pack_size': 'Egg pack or sealed jar',
+            'product': 'Existing RayNoor POS product', 'pack_size': 'Retail pack size',
             'title': 'Retail pack title (optional)', 'description': 'Product description (formatted)',
             'seo_title': 'SEO title (optional)', 'seo_description': 'Meta description (optional)',
             'egg_weight_label': 'Egg weight per piece (optional)',
@@ -74,9 +74,9 @@ class OnlineOfferSetupForm(forms.ModelForm):
             if product.is_egg and size not in (6, 12, 30):
                 self.add_error('pack_size', 'Egg offers must contain 6, 12 or 30 eggs.')
             if not product.is_egg and size != 1:
-                self.add_error('pack_size', 'Ghee and honey offers sell one sealed jar per pack.')
+                self.add_error('pack_size', 'Non-egg offers sell one finished retail unit per pack.')
         if cleaned.get('is_active') and product is not None and not product.is_active:
-            self.add_error('product', 'Activate this product in Egg POS before publishing the pack.')
+            self.add_error('product', 'Activate this product in Retail POS before publishing the pack.')
         return cleaned
 
 

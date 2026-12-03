@@ -52,6 +52,28 @@ class EggPOSProduct(models.Model):
         return 'eggs' if self.is_egg else 'jars'
 
     @property
+    def retail_pack_noun(self):
+        """Customer-facing unit only; never use for stock or journal calculations."""
+        if self.is_egg:
+            return 'egg'
+        import re
+        recipe = getattr(self, 'retail_packing_recipe', None)
+        material = recipe.primary_packaging_material if recipe else None
+        if material:
+            # Prefer the actual material name; SKU is a secondary hint.
+            for value in (material.name, material.code):
+                match = re.search(r'\b(pouch|bottle|tub|bag|jar|box|tin|sachet|packet|carton|container)s?\b', value.lower().replace('_', ' '))
+                if match and match.group(1) != 'container':
+                    return match.group(1)
+        return {'honey': 'jar', 'ghee': 'jar', 'spices': 'pouch',
+                'butter': 'tub', 'oils': 'bottle', 'flour': 'bag'}.get(self.category, 'pack')
+
+    def retail_quantity_label(self, count):
+        noun = self.retail_pack_noun
+        plural = {'pouch': 'pouches', 'box': 'boxes'}.get(noun, noun + 's')
+        return f'{count} {noun if count == 1 else plural}'
+
+    @property
     def size_label(self):
         if not self.weight_grams:
             return ''
@@ -657,7 +679,7 @@ class EggPOSSaleItem(models.Model):
     def sale_unit_short_label(self):
         return {
             "egg": "egg",
-            "jar": "jar",
+            "jar": self.product.retail_pack_noun,
             "dozen": "dozen",
             "tray": "tray",
             "crate": "paiti / crate",
@@ -668,8 +690,7 @@ class EggPOSSaleItem(models.Model):
         count = int(self.unit_count or 0)
         label = self.sale_unit_short_label
         if self.sale_unit in ("egg", "jar"):
-            label = ("egg" if count == 1 else "eggs") if self.sale_unit == "egg" else ("jar" if count == 1 else "jars")
-            return f"{count} {label}"
+            return self.product.retail_quantity_label(count) if self.sale_unit == "jar" else f"{count} {'egg' if count == 1 else 'eggs'}"
         if count != 1:
             if self.sale_unit == "dozen":
                 label = "dozen"

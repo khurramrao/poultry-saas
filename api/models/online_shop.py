@@ -59,7 +59,7 @@ class OnlineOffer(models.Model):
     def pack_label(self):
         if self.product.category == 'egg':
             return f'{self.pack_size} eggs'
-        return f'{self.pack_size} jar' if self.pack_size == 1 else f'{self.pack_size} jars'
+        return self.product.retail_quantity_label(self.pack_size)
 
     def __str__(self):
         return self.title or f'{self.product.name} · {self.pack_label}'
@@ -156,6 +156,10 @@ class OnlineOrderItem(models.Model):
     egg_quantity = models.PositiveIntegerField()
     pack_price = models.DecimalField(max_digits=12, decimal_places=2)
     line_total = models.DecimalField(max_digits=14, decimal_places=2)
+
+    @property
+    def pack_label(self):
+        return self.product.retail_quantity_label(self.pack_size)
 
     class Meta:
         ordering = ('id',)

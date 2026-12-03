@@ -17,7 +17,7 @@ class LahoreShopTests(TestCase):
         cls.product = EggPOSProduct.objects.create(name='White egg 60g', sku='ONLINE-TEST-60', default_sale_price=Decimal('20'))
         cls.supplier = EggPOSSupplier.objects.create(name='Online supplier')
         cls.lot = EggPOSInventoryLot.objects.create(product=cls.product, supplier=cls.supplier, source_type='purchase', lot_code='ONLINE-TEST-LOT', quantity_received=300, quantity_remaining=300, unit_cost=Decimal('14'))
-        cls.offer = OnlineOffer.objects.create(product=cls.product, pack_size=12, price_per_pack=Decimal('250'), is_active=True)
+        cls.offer = OnlineOffer.objects.create(product=cls.product, pack_size=12, price_per_pack=Decimal('1000'), is_active=True)
         cls.zone = OnlineDeliveryZone.objects.create(name='Test Lahore zone', delivery_fee=Decimal('100'), minimum_order=Decimal('100'), is_active=True)
 
     def test_public_checkout_reserves_and_fulfillment_posts_separate_delivery_revenue(self):
@@ -29,7 +29,7 @@ class LahoreShopTests(TestCase):
         response = c.post(reverse('raynoor_checkout'), {'name':'Test Buyer','phone':'03001234567', 'address':'Street 123, Lahore Pakistan','zone_id':self.zone.pk})
         self.assertEqual(response.status_code, 302)
         order = OnlineOrder.objects.get()
-        self.assertEqual(order.total, Decimal('600'))
+        self.assertEqual(order.total, Decimal('2100'))
         self.assertEqual(order.items.first().egg_quantity, 24)
         self.assertEqual(order.status, 'reserved')
         self.assertEqual(available_product_stock(self.product), 276)
@@ -49,13 +49,13 @@ class LahoreShopTests(TestCase):
         self.lot.refresh_from_db()
         self.assertEqual(self.lot.quantity_remaining,276)
         sale = EggPOSSale.objects.get(pk=order.pos_sale_id)
-        self.assertEqual(sale.net_total, Decimal('600'))
+        self.assertEqual(sale.net_total, Decimal('2100'))
         self.assertEqual(sale.cogs_total, Decimal('336'))
         self.assertEqual(sale.payments.count(),0)
         self.assertEqual(admin_client.get(reverse('egg_pos_sale_invoice', kwargs={'sale_id':sale.pk})).status_code, 200)
         self.assertEqual(admin_client.get(reverse('egg_pos_sale_detail', kwargs={'sale_id':sale.pk})).status_code, 200)
         entry = JournalEntry.objects.get(source_key=f'egg_pos:sale:{sale.pk}')
-        self.assertEqual(list(entry.lines.filter(account__code='4000').values_list('credit',flat=True)), [Decimal('500')])
+        self.assertEqual(list(entry.lines.filter(account__code='4000').values_list('credit',flat=True)), [Decimal('2000')])
         self.assertEqual(list(entry.lines.filter(account__code='4010').values_list('credit',flat=True)), [Decimal('100')])
         action_order(order.pk, self.admin, 'settle')
         self.assertEqual(EggPOSSalePayment.objects.filter(sale=sale).count(),1)
@@ -175,7 +175,7 @@ class RayNoorStorefrontUITests(TestCase):
         self.assertContains(response, 'images/RAYNOOR-2-LOGO.png')
         self.assertContains(response, 'RayNoor Organic Farms')
         self.assertContains(response, f'href="{reverse("raynoor_cart")}"')
-        self.assertContains(response, 'Shop fresh eggs')
+        self.assertContains(response, 'Shop Fresh &amp; Natural Products')
 
     def test_empty_cart_has_clear_shop_button_and_shared_logo(self):
         response = self.client.get(reverse('raynoor_cart'))

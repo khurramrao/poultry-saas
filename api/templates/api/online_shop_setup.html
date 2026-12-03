@@ -12,7 +12,7 @@
 @media(max-width:860px){.setup-columns{grid-template-columns:1fr}.setup-metrics{grid-template-columns:repeat(3,1fr)}}@media(max-width:500px){.setup-metrics{grid-template-columns:1fr}.shop-setup-hero{padding:20px}}
 </style>
 <section class="shop-setup-hero">
-  <div><h2>Online Shop Setup</h2><p>Create egg packs and sealed ghee/honey jars from your existing POS products and choose Lahore delivery areas. No additional stock is created.</p></div>
+  <div><h2>Online Shop Setup</h2><p>Create retail product listings from your existing POS products and choose Lahore delivery areas. No additional stock is created.</p></div>
   <a href="{% url 'raynoor_store' %}" target="_blank" rel="noopener">Preview Customer Store ↗</a>
 </section>
 <div class="setup-metrics" aria-label="Online shop setup status">
@@ -23,13 +23,13 @@
 {% if not product_count %}<div class="ep-panel" style="padding:13px;margin-bottom:12px"><strong>No active RayNoor POS products yet.</strong> First add a product under <a href="{% url 'egg_pos_products' %}">Retail POS → Products</a>.</div>{% endif %}
 <div class="setup-columns">
   <section class="setup-card" id="packs">
-    <h3>{% if edit_offer %}Edit egg pack or sealed jar{% else %}Create an egg pack or sealed jar{% endif %}</h3>
-    <p>Select a retail product, quantity and price. Eggs are sold as packs of 6, 12 or 30; desi ghee and honey as individual sealed jars. Stock comes from the existing FIFO inventory.</p>
+    <h3>{% if edit_offer %}Edit online product{% else %}Create online product{% endif %}</h3>
+    <p>Select a retail product, quantity and price. Eggs are sold as packs of 6, 12 or 30; other products as individual finished packs. Stock comes from the existing FIFO inventory.</p>
     <form method="post" enctype="multipart/form-data" class="setup-form">{% csrf_token %}<input type="hidden" name="kind" value="offer"><input type="hidden" name="object_id" value="{{ edit_offer.pk|default:'' }}">
       {% if offer_form.errors %}<ul class="setup-errors">{% for field, errors in offer_form.errors.items %}{% for error in errors %}<li>{{ field }}: {{ error }}</li>{% endfor %}{% endfor %}</ul>{% endif %}
-      <div class="setup-field"><label for="setup-product">Retail POS product</label><select id="setup-product" name="product" required><option value="">Select a product</option>{% for product in products %}<option value="{{ product.pk }}" data-category="{{ product.category }}" {% if product.pk|stringformat:'s' == offer_values.product %}selected{% endif %}>{{ product.name }} ({{ product.sku }}){% if not product.is_active %} — inactive{% endif %}</option>{% endfor %}</select></div>
-      <div class="setup-field"><label for="setup-pack">Retail pack size</label><select id="setup-pack" name="pack_size" required><option value="1" {% if offer_values.pack_size == '1' %}selected{% endif %}>1 sealed jar</option><option value="6" {% if offer_values.pack_size == '6' %}selected{% endif %}>6 eggs</option><option value="12" {% if offer_values.pack_size == '12' %}selected{% endif %}>12 eggs</option><option value="30" {% if offer_values.pack_size == '30' %}selected{% endif %}>30 eggs</option></select></div>
-      <div class="setup-field"><label for="setup-title">Pack title (optional)</label><input id="setup-title" name="title" maxlength="160" value="{{ offer_values.title }}" placeholder="Fresh white eggs · Dozen"></div>
+      <div class="setup-field"><label for="setup-product">Retail POS product</label><select id="setup-product" name="product" required><option value="">Select a product</option>{% for product in products %}<option value="{{ product.pk }}" data-category="{{ product.category }}" data-pack-noun="{{ product.retail_pack_noun }}" data-size="{{ product.size_label }}" data-product-name="{{ product.name }}" {% if product.pk|stringformat:'s' == offer_values.product %}selected{% endif %}>{{ product.name }} ({{ product.sku }}){% if not product.is_active %} — inactive{% endif %}</option>{% endfor %}</select></div>
+      <div class="setup-field"><label for="setup-pack">Retail pack size</label><select id="setup-pack" name="pack_size" required><option value="1" {% if offer_values.pack_size == '1' %}selected{% endif %}>1 finished pack</option><option value="6" {% if offer_values.pack_size == '6' %}selected{% endif %}>6 eggs</option><option value="12" {% if offer_values.pack_size == '12' %}selected{% endif %}>12 eggs</option><option value="30" {% if offer_values.pack_size == '30' %}selected{% endif %}>30 eggs</option></select></div>
+      <div class="setup-field"><label for="setup-title">Pack title (optional)</label><input id="setup-title" name="title" maxlength="160" value="{{ offer_values.title }}" placeholder="Defaults to the selected product name"></div>
       <div class="setup-field"><label for="setup-description">Product description</label>
         <div class="seo-format-toolbar" aria-label="Description formatting toolbar">
           <button type="button" data-format="bold" aria-label="Bold selected text"><strong>B</strong> Bold</button>
@@ -57,7 +57,7 @@
         {% endif %}
         <input id="setup-photo" type="file" name="photo_upload" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-guidance">
         <div id="new-photo-preview" class="setup-photo-preview" style="display:none" aria-live="polite">
-          <img id="new-photo-preview-img" alt="Selected egg pack photo preview"><span>New photo selected · Save pack changes to publish</span>
+          <img id="new-photo-preview-img" alt="Selected product photo preview"><span>New photo selected · Save pack changes to publish</span>
         </div>
         <div id="photo-guidance" class="setup-help">JPG, PNG or WebP · Max 4 MB · Automatically resized for fast loading. Stored safely with your Railway database.</div>
         {% if edit_offer.has_photo %}<label class="setup-check" style="margin-top:9px"><input type="checkbox" name="remove_photo"> Remove current photo (if no replacement selected)</label>{% endif %}
@@ -83,7 +83,7 @@
           <option value="contain" {% if offer_values.photo_fit == 'contain' %}selected{% endif %}>Show full photo (no crop) — recommended</option>
           <option value="cover" {% if offer_values.photo_fit == 'cover' %}selected{% endif %}>Fill image area (may crop edges)</option>
         </select>
-        <div class="setup-help">For an entire 30-egg tray, choose Show full photo. For close-up egg shots, Fill image area can work better.</div>
+        <div class="setup-help">Choose Show full photo to keep packaging visible. Fill image area can work for close-up shots.</div>
       </div>
       <div class="setup-field">
         <label for="setup-photo-position">Photo alignment</label>
@@ -129,7 +129,7 @@
     </tbody></table></div>
   </section>
 </div>
-<div class="ep-panel" style="padding:17px;margin-bottom:20px"><strong>Before opening the online shop:</strong> Add at least one active egg pack and delivery zone, confirm POS stock, then test guest checkout and cancellation locally. Prices and delivery fees entered here are applied to new orders; previous orders keep their recorded values.</div>
+<div class="ep-panel" style="padding:17px;margin-bottom:20px"><strong>Before opening the online shop:</strong> Add at least one active retail listing and delivery zone, confirm POS stock, then test guest checkout and cancellation locally. Prices and delivery fees entered here are applied to new orders; previous orders keep their recorded values.</div>
 <script>
 (function(){
   const product = document.getElementById('setup-product');
@@ -137,6 +137,15 @@
   if (product && size) {
     const refresh = function(){
       const category = product.selectedOptions[0]?.dataset.category || 'egg';
+      const selected = product.selectedOptions[0];
+      const noun = selected?.dataset.packNoun || 'pack';
+      const net = selected?.dataset.size || '';
+      const single = size.querySelector('option[value="1"]');
+      single.textContent = '1 ' + noun + (net ? ' — ' + net : '');
+      const title = document.getElementById('setup-title');
+      if (title) title.placeholder = selected?.dataset.productName || 'Defaults to the selected product name';
+      const weight = document.getElementById('setup-weight');
+      if (weight) weight.closest('.setup-field').hidden = category !== 'egg';
       const choices = category === 'egg' ? ['6','12','30'] : ['1'];
       Array.from(size.options).forEach(opt => { opt.hidden = !choices.includes(opt.value); opt.disabled = !choices.includes(opt.value); });
       if (!choices.includes(size.value)) size.value = choices[0];

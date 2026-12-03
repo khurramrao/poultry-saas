@@ -656,7 +656,7 @@ def shop_setup(request):
                     existing = offer_instance.gallery_photos.count() if offer_instance else 0
                     valid_ids = list(offer_instance.gallery_photos.filter(pk__in=removal_ids).values_list('pk', flat=True)) if offer_instance else []
                     if len(valid_ids) != len(removal_ids):
-                        offer_form.add_error(None, 'One or more photos do not belong to this egg pack.')
+                        offer_form.add_error(None, 'One or more photos do not belong to this product listing.')
                     elif existing - len(valid_ids) + len(gallery_uploads) > 4:
                         offer_form.add_error(None, 'Keep at most four gallery photos in addition to the main photo.')
                     else:
@@ -678,7 +678,7 @@ def shop_setup(request):
                                         alt_text=f'{offer.title or offer.product.name} – additional view {index + 1}',
                                         sort_order=next_order + index,
                                     )
-                            messages.success(request, 'Egg pack and product photos saved.')
+                            messages.success(request, 'Retail product listing and photos saved.')
                             return redirect('raynoor_shop_setup')
         elif kind == 'zone':
             zone_form = OnlineDeliveryZoneSetupForm(request.POST, instance=zone_instance)
@@ -729,7 +729,7 @@ def shop_setup(request):
     }
     return render(request, 'api/online_shop_setup.html', {
         'offer_values': offer_values, 'zone_values': zone_values,
-        'products': EggPOSProduct.objects.all().order_by('name'),
+        'products': EggPOSProduct.objects.select_related('retail_packing_recipe__primary_packaging_material').order_by('name'),
         'offers': offers, 'zones': zones, 'offer_form': offer_form, 'zone_form': zone_form,
         'edit_offer': offer_instance, 'edit_zone': zone_instance,
         'edit_gallery': offer_instance.gallery_photos.defer('photo_data') if offer_instance else [],

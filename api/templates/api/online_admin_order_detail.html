@@ -7,7 +7,7 @@
 <p style="flex-basis:100%;margin:0;color:#60746b;font-size:12px">To send to the customer, open the document and share its private link, or use Print → Save as PDF.</p></div>
 </section>
 <div class="ep-grid-equal"><section class="ep-panel"><div class="ep-panel-head">Customer & delivery</div><div class="ep-panel-body"><p><strong>{{ order.customer_name }}</strong> · {{ order.customer_phone }}</p><p>{{ order.address }}<br>{{ order.zone.name }}</p><p>Rider: {{ order.rider_name|default:'Not assigned' }}<br>Method: {{ order.get_delivery_method_display|default:'Not assigned' }}<br>Tracking: {{ order.tracking_reference|default:'—' }}</p><p><strong>Charged delivery:</strong> Rs {{ order.delivery_fee|floatformat:2 }}<br><strong>Actual delivery cost:</strong> Rs {{ order.delivery_cost|floatformat:2 }}</p>{% if order.note %}<p>Note: {{ order.note }}</p>{% endif %}</div></section>
-<section class="ep-panel"><div class="ep-panel-head">Items & cash</div><div class="ep-panel-body">{% for item in order.items.all %}<p>{{ item.product_name }} · {{ item.pack_count }} × {{ item.offer.pack_label }}: Rs {{ item.line_total|floatformat:2 }}</p>{% endfor %}<hr><p>Products: Rs {{ order.subtotal|floatformat:2 }}<br>Delivery fee: Rs {{ order.delivery_fee|floatformat:2 }}<br><strong>Total COD: Rs {{ order.total|floatformat:2 }}</strong></p><p>{% if order.cod_settled_at %}COD received by company at {{ order.cod_settled_at }}{% else %}COD not recorded as received in company cash.{% endif %}</p></div></section></div>
+<section class="ep-panel"><div class="ep-panel-head">Items & cash</div><div class="ep-panel-body">{% for item in order.items.all %}<p>{{ item.product_name }} · {{ item.pack_count }} × {{ item.pack_label }}: Rs {{ item.line_total|floatformat:2 }}</p>{% endfor %}<hr><p>Products: Rs {{ order.subtotal|floatformat:2 }}<br>Delivery fee: Rs {{ order.delivery_fee|floatformat:2 }}<br><strong>Total COD: Rs {{ order.total|floatformat:2 }}</strong></p><p>{% if order.cod_settled_at %}COD received by company at {{ order.cod_settled_at }}{% else %}COD not recorded as received in company cash.{% endif %}</p></div></section></div>
 {% if order.status == 'reserved' or order.status == 'confirmed' or order.status == 'packed' or order.status == 'dispatched' %}
 <section class="ep-panel" style="margin-top:16px;border-color:#c7dacc" id="delivery-fee-adjustment">
   <div class="ep-panel-head">Customer delivery fee — edit or waive</div>
@@ -30,7 +30,7 @@
 <section class="ep-panel" style="margin-top:16px;border-color:#9ac9ab">
   <div class="ep-panel-head">Source allocation / packing</div>
   <div class="ep-panel-body">
-    <p>For eggs, assign the farm/purchased mix. Ghee and honey use their individual sealed jar SKUs. Existing online reservations protect each product quantity.</p>
+    <p>For eggs, assign the farm/purchased mix. Non-egg products use their individual finished retail SKUs. Existing online reservations protect each product quantity.</p>
     <form method="post" action="{% url 'raynoor_admin_order_action' order_id=order.pk %}">
       {% csrf_token %}<input type="hidden" name="action" value="{% if order.status == 'confirmed' %}pack{% else %}repack{% endif %}">
       {% for row in packing_rows %}
