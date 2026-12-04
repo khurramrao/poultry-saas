@@ -170,6 +170,8 @@ class OnlineOrder(models.Model):
     subtotal = models.DecimalField(max_digits=14, decimal_places=2)
     promotion = models.ForeignKey(OnlinePromotion, null=True, blank=True, on_delete=models.PROTECT, related_name="orders")
     promo_code = models.CharField(max_length=40, blank=True)
+    marketing_source = models.CharField(max_length=24, blank=True, default="")
+    marketing_campaign = models.CharField(max_length=64, blank=True, default="")
     promo_discount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     delivery_fee = models.DecimalField(max_digits=12, decimal_places=2)
     total = models.DecimalField(max_digits=14, decimal_places=2)
@@ -269,3 +271,15 @@ class OnlineRetailPasswordReset(models.Model):
     class Meta:
         ordering = ('-created_at', '-pk')
         indexes = [models.Index(fields=['account', 'status'], name='retail_reset_acct_status_idx')]
+
+
+class OnlineMarketingLink(models.Model):
+    name = models.CharField(max_length=100)
+    source = models.CharField(max_length=24)
+    campaign = models.CharField(max_length=64, blank=True)
+    content = models.CharField(max_length=64, blank=True)
+    offer = models.ForeignKey(OnlineOffer, null=True, blank=True, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-id',)

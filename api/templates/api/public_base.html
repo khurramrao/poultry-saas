@@ -54,4 +54,5 @@
 </div></header>
 <main id="main">{% block content %}{% endblock %}</main>
 <footer class="footer"><div class="container footer-row"><div><strong>RayNoor Organic Farms</strong><p class="fine">Responsible animal care, measurable records and practical technology.</p></div><nav class="footer-links" aria-label="Footer"><a href="{% url 'home' %}">Home</a><a href="{% url 'raynoor_goats_public' %}">Goats &amp; Qurbani</a><a href="{% url 'raynoor_poultry_public' %}">Poultry</a><a href="{% url 'raynoor_investors_public' %}">Investor information</a><a href="{% url 'raynoor_technology_public' %}">Technology</a><a href="{% url 'raynoor_about_public' %}">About</a></nav></div></footer>
+{% include 'api/includes/website_analytics_tag.html' %}
 </body></html>

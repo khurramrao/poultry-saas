@@ -1,6 +1,7 @@
 {% extends 'api/online_base.html' %}{% load humanize l10n %}
 {% block page_title %}{% if mixed_prebooking %}Combined Pre-Booking{% else %}Checkout{% endif %} · RayNoor Organic Farms{% endblock %}
 {% block body %}
+{% if not mixed_prebooking %}<div hidden id="rn-checkout-items" data-value="{{ subtotal|stringformat:'f' }}">{% for row in rows %}<span data-id="{{ row.offer.product.sku }}" data-name="{{ row.offer.title|default:row.offer.product.name }}" data-variant="{{ row.offer.pack_size }}" data-price="{{ row.offer.price_per_pack|stringformat:'f' }}" data-quantity="{{ row.count }}"></span>{% endfor %}</div>{% endif %}
 <style>
   .mixed-checkout-intro {background:#f5faf6;border:1px solid #cee5d5;color:#285a42;padding:14px 17px;border-radius:13px;margin:14px 0;line-height:1.6;font-size:13px}
   .mixed-checkout-pill {display:inline-block;font-size:11px;padding:3px 8px;border-radius:20px;font-weight:800;background:#fff5e3;color:#85601c}

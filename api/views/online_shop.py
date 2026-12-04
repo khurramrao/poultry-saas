@@ -263,6 +263,7 @@ def cart_change(request):
             raise ValueError('This product is no longer available.')
         if amount and not offer.prebooking_enabled and amount * offer.pack_size > free_available(offer.product_id):
             raise ValueError('The requested quantity exceeds stock. Pre-booking is not open for this item.')
+        previous = int(cart.get(str(offer_id), 0))
         if amount:
             cart[str(offer_id)] = amount
         else:
@@ -270,6 +271,9 @@ def cart_change(request):
         if len(cart) > 20 or sum(int(x) for x in cart.values()) > 60:
             raise ValueError('Please contact us for bulk orders.')
         request.session['raynoor_cart'] = cart
+        if amount > previous and request.COOKIES.get('rn_analytics_consent') == 'yes' and not request.user.is_staff and not request.user.is_superuser:
+            from api.services.website_analytics import item_payload
+            request.session['rn_cart_event'] = item_payload(offer, amount - previous)
         request.session.modified = True
     except (ValueError, TypeError) as error:
         messages.error(request, str(error))
@@ -284,6 +288,7 @@ def cart(request):
     return render(request, 'api/online_cart.html', {
         **_context(request), 'rows':rows, 'subtotal':subtotal,
         'mixed_prebooking':mixed, 'cart_issue':issue,
+        'analytics_cart_event':request.session.pop('rn_cart_event', None),
     })
 
 
@@ -398,9 +403,12 @@ def checkout(request):
                 return redirect('raynoor_combined_prebooking_receipt', token=booking.request_token)
             else:
                 # Existing regular checkout and its 20-minute reservation remain unchanged.
+                from api.services.website_analytics import attribution
+                source, campaign = attribution(request)
                 order = checkout_order(request.session.get('raynoor_cart', {}), account=account,
                     name=name, phone=phone, address=address, zone=zone, note=note,
-                    promo_code=promo_code, expected_discount=request.POST.get("quoted_discount") if promo_code else None)
+                    promo_code=promo_code, expected_discount=request.POST.get("quoted_discount") if promo_code else None,
+                    marketing_source=source, marketing_campaign=campaign)
                 request.session['raynoor_cart'] = {}
                 _remember_guest_order(request, order.token)
                 request.session.modified = True

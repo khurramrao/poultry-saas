@@ -79,7 +79,7 @@ def admin_expenses(request):
                     recorded_by=request.user,
                 )
                 sync_admin_expense(expense)
-            kind = "fixed asset" if expense.is_capital_asset else "operating expense"
+            kind = "owner drawing" if expense.category.startswith("personal_") else ("fixed asset" if expense.is_capital_asset else "operating expense")
             messages.success(request, f"Admin {kind} Rs {amount:,.2f} saved to the ledger and cashbook.")
             return redirect("egg_pos_admin_expenses")
         except Exception as exc:
@@ -87,7 +87,7 @@ def admin_expenses(request):
 
     rows = list(EggPOSAdminExpense.objects.select_related("recorded_by", "voided_by")[:200])
     totals = EggPOSAdminExpense.objects.filter(is_voided=False).values("category").annotate(total=Sum("amount"))
-    operating = sum((r["total"] for r in totals if r["category"] != "equipment"), Decimal("0.00"))
+    operating = sum((r["total"] for r in totals if r["category"] != "equipment" and not r["category"].startswith("personal_")), Decimal("0.00"))
     equipment = sum((r["total"] for r in totals if r["category"] == "equipment"), Decimal("0.00"))
     return render(request, "api/egg_pos_admin_expenses.html", {
         "rows": rows,
@@ -97,6 +97,7 @@ def admin_expenses(request):
         "request_token": str(uuid.uuid4()),
         "operating_total": operating,
         "equipment_total": equipment,
+        "personal_charity_total": sum((r["total"] for r in totals if r["category"].startswith("personal_")), Decimal("0.00")),
     })
 
 

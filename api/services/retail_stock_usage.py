@@ -9,7 +9,14 @@ from api.models.retail_packaging import (RetailInputMaterial, RetailInputLot,
 from api.services.retail_packaging import parse_date, validate_quantity, input_lot_consumption_cost
 from api.services.accounting import line, money, post_entry
 
-DEBIT_CODES = {'sampling':'6366', 'promotion':'6366', 'quality':'6367',
+DEBIT_CODES = {
+    'sadaqah': '6400',
+    'donation': '6410',
+    'zakat': '6420',
+    'personal_sadaqah': '3000',
+    'personal_donation': '3000',
+    'personal_zakat': '3000',
+'sampling':'6366', 'promotion':'6366', 'quality':'6367',
                'development':'6368', 'damage':'6150', 'expired':'6150',
                'internal':'6380', 'drawings':'3000'}
 

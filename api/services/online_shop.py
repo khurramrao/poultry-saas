@@ -58,7 +58,7 @@ def free_available(product_id, lock=False, excluding_order=None):
 
 
 @transaction.atomic
-def checkout_order(cart, *, account, name, phone, address, zone, note, promo_code="", expected_discount=None):
+def checkout_order(cart, *, account, name, phone, address, zone, note, promo_code="", expected_discount=None, marketing_source="", marketing_campaign=""):
     if not zone.is_active or not (zone.own_rider_allowed or zone.third_party_allowed):
         raise ValueError('Delivery is not available in this area yet.')
     if not cart or len(cart) > 20:
@@ -122,6 +122,7 @@ def checkout_order(cart, *, account, name, phone, address, zone, note, promo_cod
     order = OnlineOrder.objects.create(
         account=account, customer_name=name, customer_phone=phone, address=address,
         zone=zone, note=note, subtotal=subtotal,
+        marketing_source=marketing_source, marketing_campaign=marketing_campaign,
         promotion=promo, promo_code=promo.code if promo else "", promo_discount=discount,
         delivery_fee=cash(zone.delivery_fee), total=cash(subtotal - discount + zone.delivery_fee),
         reserved_until=timezone.now() + timedelta(minutes=20),

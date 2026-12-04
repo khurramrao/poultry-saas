@@ -143,6 +143,12 @@ class RetailStockUsage(models.Model):
         ('quality', 'Quality testing'), ('development', 'Product development / consumed trials'),
         ('damage', 'Damaged stock / abnormal loss'), ('expired', 'Expired stock'),
         ('internal', 'Business internal consumption'), ('drawings', 'Owner personal consumption'),
+        ('sadaqah', 'Sadaqah (business)'),
+        ('donation', 'Charitable Donation (business)'),
+        ('zakat', 'Zakat (business-borne)'),
+        ('personal_sadaqah', 'Sadaqah (owner drawings)'),
+        ('personal_donation', 'Charitable Donation (owner drawings)'),
+        ('personal_zakat', 'Zakat (owner drawings)'),
     ]
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     material = models.ForeignKey(RetailInputMaterial, on_delete=models.PROTECT, null=True, blank=True, related_name='stock_usages')

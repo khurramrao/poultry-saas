@@ -1,6 +1,7 @@
 {% extends 'api/online_base.html' %}{% load humanize %}
 {% block page_title %}Your Shopping Cart · RayNoor Organic Farms{% endblock %}
 {% block body %}
+{{ analytics_cart_event|json_script:"rn-cart-event" }}
 <style>
   .mixed-status {font-size:12px;font-weight:800;padding:4px 9px;border-radius:99px;display:inline-block;margin-top:5px}
   .mixed-status.wait {background:#fff5e0;color:#896016}

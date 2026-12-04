@@ -75,6 +75,7 @@
 
   <section class="ep-kpis" aria-label="Expense summary">
     <div class="ep-kpi orange"><div class="ep-kpi-label">General Operating Costs</div><strong>Rs {{ operating_total|floatformat:0|intcomma }}</strong><div class="ep-kpi-note">All dates · included in profit and loss</div></div>
+    <div class="ep-kpi"><div class="ep-kpi-label">Personal charitable payments</div><strong>Rs {{ personal_charity_total|floatformat:2|intcomma }}</strong><div class="ep-kpi-note">Owner drawings · not a P&amp;L expense</div></div>
     <div class="ep-kpi green"><div class="ep-kpi-label">Equipment / Fixed Assets</div><strong>Rs {{ equipment_total|floatformat:0|intcomma }}</strong><div class="ep-kpi-note">All dates · capitalized as assets</div></div>
   </section>
 
@@ -110,6 +111,7 @@
         <div class="ep-adm-fields">
           <div class="ep-field"><label for="ae-date">Date *</label><input id="ae-date" class="ep-input" type="date" name="expense_date" value="{{ today|date:'Y-m-d' }}" required></div>
           <div class="ep-field"><label for="ae-category">Expense Category *</label><select id="ae-category" class="ep-select" name="category" required>{% for code,label in categories %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+          <div class="ep-adm-category-help ep-adm-wide" role="note"><strong>Charitable payments:</strong> Choose a business category only for contributions borne by RayNoor. Choose the owner drawings version for personal obligations paid from business funds. For donated inventory, use Stock Usage instead; do not enter a second cash expense.</div>
           <div class="ep-adm-category-help ep-adm-wide" id="deliveryCategoryHelp" role="note" hidden><strong>Customer delivery paid by RayNoor:</strong> Enter the courier/rider amount and reference the related sale (e.g., RNE-000135). Do not record any customer delivery fee collected here, and do not duplicate a staff expense.</div>
           <div class="ep-adm-category-help ep-adm-wide" id="packingMaterialCategoryHelp" role="note" hidden><strong>Packing Material:</strong> Record disposable retail bags, cartons, labels, and other packaging used in selling goods. Do not enter the same amount if it has already been included in the jar/lot purchase cost.</div>
           <div class="ep-adm-category-help ep-adm-wide" id="stockTransportCategoryHelp" role="note" hidden><strong>Stock Transport:</strong> Use only for stock movement costs not already included in a Vendor Purchase or Farm Transfer. Freight to bring a specific purchase into inventory belongs in its Inbound Transport field, not here.</div>

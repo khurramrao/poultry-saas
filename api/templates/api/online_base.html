@@ -144,4 +144,5 @@
   {% block body %}{% endblock %}
 </main>
 <footer class="footer"><div class="wrap footer-row"><span>Fresh farm products delivered in Lahore only · RayNoor Organic Farms · Prices in PKR</span><div class="footer-links"><a href="/">About RayNoor</a><a href="{% url 'raynoor_store' %}">Shop Products</a><a href="{% url 'raynoor_cart' %}">Your Cart</a><a href="{% url 'raynoor_order_lookup' %}">Track Order</a></div></div></footer>
+{% if request.resolver_match.url_name == 'raynoor_store' or request.resolver_match.url_name == 'raynoor_product_detail' or request.resolver_match.url_name == 'raynoor_cart' or request.resolver_match.url_name == 'raynoor_checkout' %}{% include 'api/includes/website_analytics_tag.html' %}{% endif %}
 </body></html>

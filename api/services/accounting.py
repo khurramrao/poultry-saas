@@ -12,6 +12,10 @@ CENT = Decimal("0.01")
 
 
 ACCOUNT_SPECS = {
+    '6400': ('Sadaqah Expense', 'expense', 'debit'),
+    '6410': ('Charitable Donations Expense', 'expense', 'debit'),
+    '6420': ('Zakat Expense', 'expense', 'debit'),
+
     # RayNoor supplier returns: approved refunds and unrecovered landed costs.
     "1160": ("Supplier Returns Refund Receivable", "asset", "debit"),
     "4100": ("Supplier Return Recovery Difference", "revenue", "credit"),
@@ -359,6 +363,8 @@ def income_statement(start_date, end_date):
         "revenue_rows": revenue_rows,
         "cogs_rows": cogs_rows,
         "expense_rows": expense_rows,
+        "charitable_rows": [r for r in expense_rows if r["account"].code in ("6400", "6410", "6420")],
+        "charitable_total": money(sum((r["amount"] for r in expense_rows if r["account"].code in ("6400", "6410", "6420")), ZERO)),
         "revenue": revenue,
         "cogs": cogs,
         "gross_profit": gross_profit,

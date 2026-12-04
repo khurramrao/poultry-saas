@@ -3,6 +3,7 @@
 {% block meta_description %}{% if offer.seo_description %}{{ offer.seo_description }}{% elif offer.description %}{{ offer.description|plain_product_description|truncatechars:155 }}{% else %}Order {{ offer.title|default:offer.product.name }} from RayNoor Organic Farms. Lahore delivery available.{% endif %}{% endblock %}
 {% block head_extras %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{% url 'raynoor_product_detail' offer_id=offer.pk %}">{% endblock %}
 {% block body %}
+<div hidden id="rn-view-item" data-id="{{ offer.product.sku }}" data-name="{{ offer.title|default:offer.product.name }}" data-variant="{{ offer.pack_size }}" data-price="{{ offer.price_per_pack|stringformat:'f' }}"></div>
 <style>
   .pd-breadcrumb { display:flex; gap:8px; align-items:center; margin:24px 0; font-size:13px; color:#658274 }
   .pd-breadcrumb a { color:#176c4b; text-decoration:none }

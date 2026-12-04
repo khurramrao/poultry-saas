@@ -283,5 +283,6 @@
   <div><h3>Our Farm</h3><nav aria-label="Farm links"><a href="{% url 'raynoor_poultry_public' %}">Poultry &amp; Eggs</a><a href="{% url 'raynoor_goats_public' %}">Goats &amp; Qurbani</a><a href="{% url 'raynoor_technology_public' %}">Smart Farming</a><a href="{% url 'raynoor_investors_public' %}">Investor Information</a></nav></div>
   <div><h3>RayNoor</h3><nav aria-label="Company links"><a href="{% url 'raynoor_about_public' %}">About Us</a><a href="{% url 'raynoor_store' %}">Order Online</a><a href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}">{% if user.is_authenticated %}Staff Dashboard{% else %}Login{% endif %}</a></nav></div>
 </div><div class="footer-bottom"><span>© {% now "Y" %} RayNoor Organic Farms. All rights reserved.</span><span>Farm &amp; food. Thoughtfully connected.</span></div></div></footer>
+{% include 'api/includes/website_analytics_tag.html' %}
 </body>
 </html>

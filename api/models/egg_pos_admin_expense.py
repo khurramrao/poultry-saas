@@ -24,6 +24,12 @@ class EggPOSAdminExpense(models.Model):
         ("professional", "Professional / Admin Fees"),
         ("equipment", "Equipment (Fixed Asset)"),
         ("other", "Other General Expense"),
+        ('sadaqah', 'Sadaqah (business)'),
+        ('donation', 'Charitable Donation (business)'),
+        ('zakat', 'Zakat (business-borne)'),
+        ('personal_sadaqah', 'Sadaqah (owner drawings)'),
+        ('personal_donation', 'Charitable Donation (owner drawings)'),
+        ('personal_zakat', 'Zakat (owner drawings)'),
     ]
     PAYMENT_CHOICES = [
         ("cash", "Main Cash"),

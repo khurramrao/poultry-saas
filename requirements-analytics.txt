@@ -1,0 +1,3 @@
+# Optional only: required for read-only GA4 reports inside POS.
+google-auth[requests]>=2.35,<3
+requests>=2.32,<3

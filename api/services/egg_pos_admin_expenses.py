@@ -4,6 +4,13 @@ from django.utils import timezone
 from api.services.accounting import line, post_entry
 
 CATEGORY_ACCOUNT = {
+    'sadaqah': '6400',
+    'donation': '6410',
+    'zakat': '6420',
+    'personal_sadaqah': '3000',
+    'personal_donation': '3000',
+    'personal_zakat': '3000',
+
     "rent": "6300",
     "utilities": "6310",
     "internet": "6320",
