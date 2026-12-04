@@ -21,5 +21,8 @@ from api.models.temperature import TemperatureRule
 from api.models.sales import SaleRecord
 
 
+from api.services.aggregate_traffic import measure_page
+
+@measure_page("home")
 def home(request):
     return render(request, "api/home.html")

@@ -26,6 +26,7 @@ from api.models.egg_pos_prebooking import (
 )
 from api.services.online_shop import checkout_order, action_order, free_available, cash
 from api.services.online_combined_cart import inspect_cart
+from api.services.aggregate_traffic import measure_page, count_event
 
 
 PHONE = re.compile(r'^03\d{9}$')
@@ -92,6 +93,7 @@ def offer_gallery_photo(request, photo_id):
 
 
 @require_GET
+@measure_page("product")
 def product_detail(request, offer_id):
     """Public retail details; only published POS-backed packs are visible."""
     offer = get_object_or_404(
@@ -234,6 +236,7 @@ def online_prebooking(request, offer_id):
     }, status=400)
 
 
+@measure_page("store")
 def storefront(request):
     offers = list(OnlineOffer.objects.filter(is_active=True, product__is_active=True)
                   .select_related('product').defer('photo_data').order_by('sort_order', 'id'))
@@ -252,11 +255,20 @@ def storefront(request):
 @require_POST
 def cart_change(request):
     cart = dict(request.session.get('raynoor_cart', {}))
+    if request.POST.get('clear_cart') == '1':
+        request.session['raynoor_cart'] = {}
+        request.session.pop('rn_cart_event', None)
+        return redirect('raynoor_cart')
     try:
         offer_id = int(request.POST.get('offer_id', ''))
         amount = int(request.POST.get('count', '1'))
         if not 0 <= amount <= 24:
             raise ValueError('Choose between 0 and 24 packs.')
+        if amount == 0:
+            cart.pop(str(offer_id), None)
+            request.session['raynoor_cart'] = cart
+            request.session.pop('rn_cart_event', None)
+            return redirect('raynoor_cart')
         offer = OnlineOffer.objects.filter(pk=offer_id, is_active=True,
                                            product__is_active=True).select_related('product').first()
         if not offer:
@@ -271,6 +283,8 @@ def cart_change(request):
         if len(cart) > 20 or sum(int(x) for x in cart.values()) > 60:
             raise ValueError('Please contact us for bulk orders.')
         request.session['raynoor_cart'] = cart
+        if amount > previous:
+            count_event(request, 'cart_add', offer_id)
         if amount > previous and request.COOKIES.get('rn_analytics_consent') == 'yes' and not request.user.is_staff and not request.user.is_superuser:
             from api.services.website_analytics import item_payload
             request.session['rn_cart_event'] = item_payload(offer, amount - previous)
@@ -280,6 +294,7 @@ def cart_change(request):
     return redirect('raynoor_cart')
 
 
+@measure_page("cart")
 def cart(request):
     cart_data = request.session.get('raynoor_cart', {})
     rows, subtotal, mixed, issue = inspect_cart(cart_data)
@@ -304,6 +319,7 @@ def _mixed_booking_token(request):
 
 
 @require_http_methods(['GET','POST'])
+@measure_page("checkout")
 def checkout(request):
     rows, subtotal, mixed, issue = inspect_cart(request.session.get('raynoor_cart', {}))
     if issue or not rows:

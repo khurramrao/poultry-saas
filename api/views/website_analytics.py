@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.contrib import messages
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
-from api.models.online_shop import OnlineMarketingLink, OnlineOffer, OnlineOrder, OnlineOrderItem
+from api.models.online_shop import OnlineTrafficDaily, OnlineMarketingLink, OnlineOffer, OnlineOrder, OnlineOrderItem
 from api.services.website_analytics import SOURCES, clean_slug, tracking_link
 from api.services.ga4_reporting import reports
 
@@ -60,4 +60,10 @@ def dashboard(request):
     saved = Paginator(OnlineMarketingLink.objects.all(),25).get_page(request.GET.get('page'))
     for link in saved: link.url = tracking_link(link.source,link.campaign,link.content,link.offer_id)
     defaults = [(s.title(),tracking_link(s)) for s in SOURCES] + [('WhatsApp · RNVIP5',tracking_link('whatsapp','rnvip5'))]
-    return render(request,'api/website_analytics.html',dict(metrics=metrics,sources=sources,products=products,offers=offers,platforms=SOURCES,defaults=defaults,saved=saved,period=period,start=start,end=end,ga=reports(start,end)))
+    traffic = OnlineTrafficDaily.objects.filter(day__range=(start,end))
+    traffic_events = list(traffic.values('event').annotate(total=Sum('count')).order_by('event'))
+    traffic_sources = list(traffic.exclude(event='cart_add').values('source').annotate(total=Sum('count')).order_by('-total'))
+    traffic_products = list(traffic.filter(event='product').values('offer_key').annotate(total=Sum('count')).order_by('-total')[:50])
+    names = dict(OnlineOffer.objects.filter(pk__in=[r['offer_key'] for r in traffic_products]).values_list('pk','product__name'))
+    for row in traffic_products: row['name'] = names.get(row['offer_key'], 'Removed offer')
+    return render(request,'api/website_analytics.html',dict(metrics=metrics,sources=sources,products=products,offers=offers,platforms=SOURCES,defaults=defaults,saved=saved,period=period,start=start,end=end,ga=reports(start,end),traffic_events=traffic_events,traffic_sources=traffic_sources,traffic_products=traffic_products))

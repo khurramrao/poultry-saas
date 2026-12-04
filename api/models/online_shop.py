@@ -283,3 +283,14 @@ class OnlineMarketingLink(models.Model):
 
     class Meta:
         ordering = ('-id',)
+
+
+class OnlineTrafficDaily(models.Model):
+    day = models.DateField()
+    event = models.CharField(max_length=16)
+    source = models.CharField(max_length=24)
+    offer_key = models.PositiveBigIntegerField(default=0)
+    count = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['day', 'event', 'source', 'offer_key'], name='rn_traffic_daily_unique')]
