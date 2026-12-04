@@ -38,6 +38,7 @@
       <div class="summary-row"><span>{{ item.pack_count }} × {{ item.product_name }} · {{ item.pack_label }}</span><b>Rs {{ item.line_total|floatformat:0|intcomma }}</b></div>
     {% endfor %}
     <div class="summary-row"><span>Delivery</span><b>Rs {{ order.delivery_fee|floatformat:0|intcomma }}</b></div>
+    {% if order.promo_discount %}<div class="summary-row"><span>Promo ({{ order.promo_code }})</span><b>− Rs {{ order.promo_discount|floatformat:2|intcomma }}</b></div>{% endif %}
     <div class="summary-row"><b>Total order amount</b><b>Rs {{ order.total|floatformat:0|intcomma }}</b></div>
     <a class="button" style="display:flex;margin-top:18px" href="{% url 'raynoor_order_document' token=order.token %}">{% if order.pos_sale_id %}View Final POS Invoice{% else %}View Order Confirmation / Payment Request{% endif %} ↗</a>
     <a class="button outline" style="display:flex;margin-top:10px" href="{% url 'raynoor_store' %}">Back to Shop</a>

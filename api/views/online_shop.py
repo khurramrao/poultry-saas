@@ -306,6 +306,8 @@ def checkout(request):
         return redirect('raynoor_cart')
     zones = OnlineDeliveryZone.objects.filter(is_active=True)
     account = _account(request)
+    promo_preview = None
+    promo_discount = Decimal("0.00")
     if request.method == 'POST':
         try:
             _limit(request, 'checkout', 15, 3600)
@@ -330,6 +332,20 @@ def checkout(request):
                 raise ValueError('Select an available Lahore delivery area.')
             if account and account.phone != phone:
                 raise ValueError('Use your account phone number, or sign out to order as a guest.')
+            promo_code = (request.POST.get('promo_code') or '').strip().upper()
+            if promo_code and mixed:
+                raise ValueError('Promo codes are available for in-stock checkout only.')
+            if request.POST.get('apply_promo'):
+                from api.services.online_promotions import quote_promotion
+                if not promo_code:
+                    raise ValueError('Enter a promo code.')
+                promo_preview, promo_discount = quote_promotion(promo_code, phone, [(r['offer'].product, r['amount']) for r in rows], subtotal)
+                return render(request, 'api/online_checkout.html', {
+                    **_context(request), 'rows':rows, 'subtotal':subtotal, 'zones':zones,
+                    'mixed_prebooking':False, 'promo_preview':promo_preview, 'promo_discount':promo_discount,
+                })
+            if promo_code and not request.POST.get('quoted_discount'):
+                raise ValueError('Apply your promo code before placing the order.')
             if mixed:
                 # Delivery date and window are agreed by RayNoor staff later.
                 # Never accept caller-provided booking or offer IDs as trusted
@@ -383,12 +399,13 @@ def checkout(request):
             else:
                 # Existing regular checkout and its 20-minute reservation remain unchanged.
                 order = checkout_order(request.session.get('raynoor_cart', {}), account=account,
-                    name=name, phone=phone, address=address, zone=zone, note=note)
+                    name=name, phone=phone, address=address, zone=zone, note=note,
+                    promo_code=promo_code, expected_discount=request.POST.get("quoted_discount") if promo_code else None)
                 request.session['raynoor_cart'] = {}
                 _remember_guest_order(request, order.token)
                 request.session.modified = True
                 return redirect('raynoor_order_tracking', token=order.token)
-        except (ValueError, TypeError) as error:
+        except (ValueError, TypeError, ArithmeticError) as error:
             messages.error(request, str(error))
     return render(request, 'api/online_checkout.html', {
         **_context(request), 'rows':rows, 'subtotal':subtotal, 'zones':zones,

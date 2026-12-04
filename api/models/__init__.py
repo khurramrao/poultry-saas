@@ -46,7 +46,7 @@ from .egg_pos import (
 )
 
 # Online retail customers are intentionally separate from staff and wholesale customers.
-from .online_shop import OnlineRetailAccount, OnlineOffer, OnlineDeliveryZone, OnlineOrder, OnlineOrderItem, OnlineOrderItemSource, OnlineOrderEvent
+from .online_shop import OnlinePromotion, OnlineRetailAccount, OnlineOffer, OnlineDeliveryZone, OnlineOrder, OnlineOrderItem, OnlineOrderItemSource, OnlineOrderEvent
 from .accounting import EggPOSFundsTransfer
 
 from .egg_pos_payroll import (

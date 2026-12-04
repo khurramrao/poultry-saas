@@ -1,4 +1,4 @@
-{% extends 'api/online_base.html' %}{% load humanize %}
+{% extends 'api/online_base.html' %}{% load humanize l10n %}
 {% block page_title %}{% if mixed_prebooking %}Combined Pre-Booking{% else %}Checkout{% endif %} · RayNoor Organic Farms{% endblock %}
 {% block body %}
 <style>
@@ -21,12 +21,18 @@
     <div class="field"><label for="addr">Full delivery address</label><textarea id="addr" name="address" rows="3" maxlength="500" placeholder="House, street, block, area and landmark" required>{{ request.POST.address|default:'' }}</textarea></div>
     {% if mixed_prebooking %}<div class="alert"><strong>Delivery date and time:</strong> Our RayNoor team will call you, check availability, and agree one delivery schedule for all products. You do not need to choose a date now.</div>{% endif %}
     <div class="field"><label for="note">Delivery instructions (optional)</label><textarea id="note" name="note" maxlength="500" rows="2">{{ request.POST.note|default:'' }}</textarea></div>
+    {% if not mixed_prebooking %}
+    <div class="field"><label for="promo_code">Have a promo code?</label><input id="promo_code" name="promo_code" maxlength="40" autocomplete="off" value="{{ request.POST.promo_code|default:'' }}" placeholder="Enter private promo code"></div>
+    <button type="submit" name="apply_promo" value="1" class="button alt">Apply promo code</button>
+    {% if promo_preview %}<input type="hidden" id="quoted_discount" name="quoted_discount" value="{{ promo_discount|unlocalize }}"><div class="alert" id="promoApplied" data-expires="{{ promo_preview.ends_at|date:'c' }}">{{ promo_preview.code }} applied. Save Rs {{ promo_discount|floatformat:2 }}. <span id="promoCountdown"></span></div>{% endif %}
+    {% endif %}
     <div class="alert">{% if mixed_prebooking %}<strong>Payment: Nothing collected now.</strong> When staff confirms all items, they will coordinate one delivery and final payment details.{% else %}<strong>Payment: Cash on delivery.</strong> No online payment or SMS OTP is needed.{% endif %}</div>
     {% if zones %}<button class="button" id="placeOrderButton" style="width:100%" type="submit">{% if mixed_prebooking %}Submit Combined Pre-Booking{% else %}Place order →{% endif %}</button>{% else %}<button class="button" disabled style="width:100%">Delivery setup pending</button>{% endif %}
   </form></div>
   <aside class="card"><h3>{% if mixed_prebooking %}Your combined request{% else %}Your order{% endif %}</h3>
     {% for row in rows %}<div class="summary-row"><span>{{ row.count }} × {{ row.offer.title|default:row.offer.product.name }} ({{ row.offer.pack_label }}) {% if row.needs_prebooking %}<span class="mixed-checkout-pill">Awaiting stock</span>{% endif %}</span><b>Rs {{ row.amount|floatformat:0|intcomma }}</b></div>{% endfor %}
     <div class="summary-row"><b>Products subtotal</b><b>Rs {{ subtotal|floatformat:0|intcomma }}</b></div>
+    {% if promo_preview %}<div class="summary-row" id="promoSummary"><span>Promo discount</span><b>− Rs {{ promo_discount|floatformat:2 }}</b></div>{% endif %}
     <div class="summary-row"><span>Single delivery charge{% if mixed_prebooking %} (quote){% endif %}</span><span id="feePreview">Choose an area</span></div>
     <div class="summary-row"><b>{% if mixed_prebooking %}Combined quote{% else %}Total COD{% endif %}</b><b id="totalPreview">Choose an area</b></div>
     <p id="minimumPreview" class="disabled-note" aria-live="polite" role="status"></p>
@@ -37,13 +43,20 @@
 <script>
 (function(){
  const select=document.getElementById('zone'); if(!select)return;
- const sub=Number('{{ subtotal }}');
+ const sub=Number('{{ subtotal|unlocalize }}');
+ let discount=Number('{{ promo_discount|default:0|unlocalize }}');
+ const promo=document.getElementById('promo_code'); const quoted=document.getElementById('quoted_discount');
+ const applied=document.getElementById('promoApplied');
+ function resetPromo(){discount=0;if(quoted)quoted.value='';if(applied)applied.hidden=true;const summary=document.getElementById('promoSummary');if(summary)summary.hidden=true;refresh();}
+ if(promo)promo.addEventListener('input',resetPromo);
+ const phone=document.getElementById('phone');if(phone)phone.addEventListener('input',resetPromo);
+ if(applied){const expires=Date.parse(applied.dataset.expires);function tick(){if(applied.hidden)return;const left=Math.max(0,Math.floor((expires-Date.now())/1000));if(!left){resetPromo();return;}document.getElementById('promoCountdown').textContent='Expires in '+Math.floor(left/86400)+'d '+Math.floor(left%86400/3600)+'h '+Math.floor(left%3600/60)+'m '+left%60+'s';}tick();setInterval(tick,1000);}
  function refresh(){
   const option=select.selectedOptions[0]; const fee=Number(option?.dataset.fee);
   const min=Math.max(1000,Number(option?.dataset.min)||0); const ready=Boolean(option?.value);
   const fmt=x=>'Rs '+x.toLocaleString('en-PK',{minimumFractionDigits:0,maximumFractionDigits:2});
   document.getElementById('feePreview').textContent=ready?fmt(fee):'Choose an area';
-  document.getElementById('totalPreview').textContent=ready?fmt(sub+fee):'Choose an area';
+  document.getElementById('totalPreview').textContent=ready?fmt(sub-discount+fee):'Choose an area';
   const below=sub<min;
   document.getElementById('minimumPreview').textContent=below?'Minimum product order: '+fmt(min)+'. Add '+fmt(min-sub)+' more in products.':'';
   const button=document.getElementById('placeOrderButton');

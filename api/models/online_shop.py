@@ -96,6 +96,54 @@ class OnlineDeliveryZone(models.Model):
         return self.name
 
 
+class OnlinePromotion(models.Model):
+    code = models.CharField(max_length=40, unique=True)
+    discount_type = models.CharField(max_length=10, choices=[('percent','Percentage'),('fixed','Fixed rupees')])
+    discount_value = models.DecimalField(max_digits=12, decimal_places=2)
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField()
+    is_active = models.BooleanField(default=True)
+    minimum_subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    maximum_discount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    per_customer_limit = models.PositiveIntegerField(null=True, blank=True, default=1, help_text='Blank means unlimited.')
+    customer_limit_period = models.CharField(max_length=10, choices=[('campaign','Entire campaign'),('daily','Calendar day'),('weekly','Calendar week (Monday–Sunday)'),('monthly','Calendar month')], default='campaign')
+    total_limit = models.PositiveIntegerField(null=True, blank=True, help_text='Blank means unlimited.')
+    budget = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    categories = models.ManyToManyField('api.RetailProductCategory', blank=True)
+    products = models.ManyToManyField('api.EggPOSProduct', blank=True)
+    eligibility = models.CharField(max_length=12, choices=[('all','All customers'),('new','First delivered order'),('returning','Returning customers'),('selected','Selected phones')], default='all')
+    allowed_phones = models.TextField(blank=True, help_text='Comma-separated Pakistani mobile numbers; used for selected customers.')
+
+    def __str__(self):
+        return self.code
+
+    def clean(self):
+        import re
+        from django.core.exceptions import ValidationError
+        self.code = self.code.strip().upper()
+        if not re.fullmatch(r'[A-Z0-9_-]{3,40}', self.code):
+            raise ValidationError({'code':'Use 3–40 letters, digits, hyphens or underscores.'})
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({'ends_at':'Expiry must follow the start.'})
+        if self.discount_value is not None and (self.discount_value <= 0 or (self.discount_type == 'percent' and self.discount_value > 100)):
+            raise ValidationError({'discount_value':'Enter a positive discount; percentages cannot exceed 100.'})
+        for field in ('maximum_discount','budget','per_customer_limit','total_limit'):
+            value = getattr(self,field)
+            if value is not None and value <= 0:
+                raise ValidationError({field:'Enter a positive amount or leave blank.'})
+        if self.minimum_subtotal is not None and self.minimum_subtotal < 0:
+            raise ValidationError({'minimum_subtotal':'Cannot be negative.'})
+        if self.eligibility == 'selected':
+            from api.services.online_promotions import normalize_phone
+            try:
+                phones = [normalize_phone(x) for x in self.allowed_phones.split(',') if x.strip()]
+            except ValueError as exc:
+                raise ValidationError({'allowed_phones':str(exc)})
+            if not phones:
+                raise ValidationError({'allowed_phones':'Enter at least one phone.'})
+            self.allowed_phones = ','.join(sorted(set(phones)))
+
+
 class OnlineOrder(models.Model):
     RESERVED = 'reserved'
     CONFIRMED = 'confirmed'
@@ -120,6 +168,9 @@ class OnlineOrder(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=RESERVED)
     reserved_until = models.DateTimeField(null=True, blank=True)
     subtotal = models.DecimalField(max_digits=14, decimal_places=2)
+    promotion = models.ForeignKey(OnlinePromotion, null=True, blank=True, on_delete=models.PROTECT, related_name="orders")
+    promo_code = models.CharField(max_length=40, blank=True)
+    promo_discount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     delivery_fee = models.DecimalField(max_digits=12, decimal_places=2)
     total = models.DecimalField(max_digits=14, decimal_places=2)
     delivery_method = models.CharField(max_length=20, choices=[('own','Own rider'),('third','Third party')], blank=True)

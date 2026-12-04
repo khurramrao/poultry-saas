@@ -531,3 +531,33 @@ class EggPOSMarketingSaleAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from api.models.online_shop import OnlinePromotion, OnlineOrder
+from django.db.models import Sum
+from django.utils import timezone
+
+@admin.register(OnlinePromotion)
+class OnlinePromotionAdmin(admin.ModelAdmin):
+    list_display = ('code','discount_type','discount_value','starts_at','ends_at','campaign_status','per_customer_limit','total_limit','redemptions','discount_spent','delivered_revenue')
+    list_filter = ('is_active','discount_type','eligibility')
+    search_fields = ('code',)
+    filter_horizontal = ('categories','products')
+    fieldsets = (
+        ('Campaign', {'fields': ('code','is_active','starts_at','ends_at')}),
+        ('Discount', {'fields': ('discount_type','discount_value','minimum_subtotal','maximum_discount','budget')}),
+        ('Usage restrictions', {'fields': ('per_customer_limit','customer_limit_period','total_limit','eligibility','allowed_phones')}),
+        ('Eligible products (both empty = all)', {'fields': ('categories','products')}),
+    )
+    def campaign_status(self,obj):
+        now=timezone.now()
+        return 'Paused' if not obj.is_active else 'Scheduled' if now < obj.starts_at else 'Expired' if now >= obj.ends_at else 'Active'
+    def redemptions(self,obj):
+        return obj.orders.exclude(status__in=[OnlineOrder.CANCELLED,OnlineOrder.EXPIRED]).count()
+    def discount_spent(self,obj):
+        return obj.orders.filter(status=OnlineOrder.DELIVERED).aggregate(s=Sum('promo_discount'))['s'] or 0
+    def delivered_revenue(self,obj):
+        from django.db.models import F
+        return obj.orders.filter(status=OnlineOrder.DELIVERED).aggregate(s=Sum(F('subtotal')-F('promo_discount')))['s'] or 0
+    def has_delete_permission(self, request, obj=None):
+        return False

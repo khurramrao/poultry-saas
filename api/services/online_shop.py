@@ -58,7 +58,7 @@ def free_available(product_id, lock=False, excluding_order=None):
 
 
 @transaction.atomic
-def checkout_order(cart, *, account, name, phone, address, zone, note):
+def checkout_order(cart, *, account, name, phone, address, zone, note, promo_code="", expected_discount=None):
     if not zone.is_active or not (zone.own_rider_allowed or zone.third_party_allowed):
         raise ValueError('Delivery is not available in this area yet.')
     if not cart or len(cart) > 20:
@@ -107,6 +107,12 @@ def checkout_order(cart, *, account, name, phone, address, zone, note):
             f'Minimum retail order for {zone.name} is Rs {minimum:,.0f} before delivery. '
             f'Add Rs {missing:,.0f} more in products to checkout.'
         )
+    from api.services.online_promotions import quote_promotion, normalize_phone
+    if promo_code:
+        phone = normalize_phone(phone)
+    promo, discount = quote_promotion(promo_code, phone, [(o.product, amount) for o, _, _, amount in clean], subtotal, lock=True)
+    if expected_discount is not None and discount != Decimal(str(expected_discount)):
+        raise ValueError("Promo discount changed. Apply the code again before placing your order.")
     # Lock in a deterministic product order, matching POS stock locks.
     for product_id, needed in sorted(by_product.items()):
         free = free_available(product_id, lock=True)
@@ -116,7 +122,8 @@ def checkout_order(cart, *, account, name, phone, address, zone, note):
     order = OnlineOrder.objects.create(
         account=account, customer_name=name, customer_phone=phone, address=address,
         zone=zone, note=note, subtotal=subtotal,
-        delivery_fee=cash(zone.delivery_fee), total=cash(subtotal + zone.delivery_fee),
+        promotion=promo, promo_code=promo.code if promo else "", promo_discount=discount,
+        delivery_fee=cash(zone.delivery_fee), total=cash(subtotal - discount + zone.delivery_fee),
         reserved_until=timezone.now() + timedelta(minutes=20),
     )
     order.order_number = f'RNWEB-{order.id:06d}'
@@ -171,7 +178,7 @@ def action_order(order_id, actor, action, *, delivery_method='', rider_name='', 
         if fee == old_fee:
             raise ValueError('The new delivery fee matches the existing fee.')
         order.delivery_fee = fee
-        order.total = cash(order.subtotal + fee)
+        order.total = cash(order.subtotal - order.promo_discount + fee)
         order.save(update_fields=['delivery_fee', 'total', 'updated_at'])
         OnlineOrderEvent.objects.create(order=order, actor=actor, event='change_fee',
             previous_status=previous_status, new_status=order.status,
@@ -275,7 +282,7 @@ def action_order(order_id, actor, action, *, delivery_method='', rider_name='', 
         sale = EggPOSSale.objects.create(
             sale_date=timezone.localdate(), customer_name=order.customer_name,
             customer_phone=order.customer_phone, payment_method='credit',
-            subtotal=order.subtotal, net_total=order.total,
+            subtotal=order.subtotal, discount_amount=order.promo_discount, net_total=order.total,
             notes=f'Original online order {order.order_number} · COD · {order.zone.name} · {order.address[:100]}',
             created_by=actor,
         )
