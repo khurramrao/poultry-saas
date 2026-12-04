@@ -176,7 +176,7 @@ path(
 
 ]
 # Public Lahore-only egg store; retail accounts are independent from staff login.
-from api.views import online_shop, online_password_reset
+from api.views import online_shop, online_password_reset, online_promotion_dashboard
 urlpatterns += [
     path('shop/', online_shop.storefront, name='raynoor_store'),
     path('shop/product/<int:offer_id>/', online_shop.product_detail, name='raynoor_product_detail'),
@@ -197,6 +197,7 @@ urlpatterns += [
     path('shop/register/', online_shop.retail_register, name='raynoor_retail_register'),
     path('shop/sign-out/', online_shop.retail_logout, name='raynoor_retail_logout'),
     path('shop/my-orders/', online_shop.account_orders, name='raynoor_account'),
+    path('egg-pos/promotions/', online_promotion_dashboard.dashboard, name='raynoor_promotions'),
     path('egg-pos/online-orders/shop-setup/', online_shop.shop_setup, name='raynoor_shop_setup'),
     path('egg-pos/online-orders/', online_shop.admin_orders, name='raynoor_admin_orders'),
     path('egg-pos/online-orders/<int:order_id>/', online_shop.admin_order_detail, name='raynoor_admin_order_detail'),

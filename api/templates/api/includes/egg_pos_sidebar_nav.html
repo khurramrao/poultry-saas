@@ -22,7 +22,8 @@
 {% if request.user.is_superuser or request.user.is_staff %}
 <div class="sidebar-section-label">Online Shop</div>
 <a href="{% url 'raynoor_admin_orders' %}" class="{% if page == 'raynoor_admin_orders' or page == 'raynoor_admin_order_detail' or page == 'raynoor_admin_order_action' %}active{% endif %}"><i class="fa-solid fa-globe"></i><span>Online Orders</span></a>
-{% if request.user.is_superuser %}<a href="{% url 'raynoor_shop_setup' %}" class="{% if page == 'raynoor_shop_setup' %}active{% endif %}"><i class="fa-solid fa-store"></i><span>Shop Setup</span></a>{% endif %}
+{% if request.user.is_superuser %}<a href="{% url 'raynoor_shop_setup' %}" class="{% if page == 'raynoor_shop_setup' %}active{% endif %}"><i class="fa-solid fa-store"></i><span>Shop Setup</span></a>
+<a href="{% url 'raynoor_promotions' %}" class="{% if page == 'raynoor_promotions' %}active{% endif %}"><i class="fa-solid fa-tags"></i><span>Promotions &amp; Marketing</span></a>{% endif %}
 {% endif %}
 {% if request.user.is_superuser or request.user.is_staff or request.user.egg_pos_access.can_manage %}
 <div class="sidebar-section-label">Stock & Finance</div>

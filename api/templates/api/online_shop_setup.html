@@ -13,7 +13,7 @@
 </style>
 <section class="shop-setup-hero">
   <div><h2>Online Shop Setup</h2><p>Create retail product listings from your existing POS products and choose Lahore delivery areas. No additional stock is created.</p></div>
-  <a href="{% url 'admin:api_onlinepromotion_changelist' %}">Promotions &amp; Coupons</a>
+  {% if request.user.is_superuser %}<a href="{% url 'raynoor_promotions' %}">Promotions &amp; Coupons</a>{% endif %}
   <a href="{% url 'raynoor_store' %}" target="_blank" rel="noopener">Preview Customer Store ↗</a>
 </section>
 <div class="setup-metrics" aria-label="Online shop setup status">
