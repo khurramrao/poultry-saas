@@ -1,20 +1,29 @@
-<div class="invoice-share" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-  {% if share.message_url %}
-    <a class="invoice-action primary" style="background:#187d49;border-color:#187d49" href="{{ share.message_url }}" target="_blank" rel="noopener noreferrer" title="Opens WhatsApp for {{ share.number }}; review before sending">WhatsApp Invoice</a>
-  {% elif share.chat_url %}
-    <a class="invoice-action" href="{{ share.chat_url }}" target="_blank" rel="noopener noreferrer">Open WhatsApp chat</a>
-  {% endif %}
-  <button type="button" class="invoice-action" data-copy-invoice>Copy invoice text</button>
-  <a class="invoice-action" data-download-invoice href="?format=pdf" download="{{ share.filename }}">Download PDF</a>
-  <button type="button" class="invoice-action" data-prepare-pdf hidden>Share PDF Invoice</button>
-  <button type="button" class="invoice-action primary" data-native-share hidden>Open share menu</button>
-  <span data-invoice-status role="status" aria-live="polite" style="font-size:12px;flex-basis:100%"></span>
-  <span style="font-size:11px;color:#687d91;flex-basis:100%">
-    {% if share.number %}WhatsApp recipient: +{{ share.number }}. Verify the customer before sending.{% else %}No valid WhatsApp mobile number on this invoice. Copy the message or download the PDF instead.{% endif %}
-    {% if share.chat_url and not share.message_url %}Long invoice: copy the full message, then open the WhatsApp chat and paste it.{% endif %}
-    PDF: choose the correct recipient in the device share menu or attach the downloaded file manually.
-  </span>
-  <textarea data-invoice-message hidden readonly aria-label="Invoice message">{{ share.message }}</textarea>
+<div class="invoice-share">
+  <section class="action-group">
+    <h3>Customer sharing</h3>
+    <div class="action-buttons">
+      {% if share.message_url %}
+        <a class="invoice-action whatsapp-action" href="{{ share.message_url }}" target="_blank" rel="noopener noreferrer" title="Review the customer before sending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8c-1.5 0-2.8-.4-4-1L4 20l1.4-4A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.5 3 2 4.5 5 5"/></svg>WhatsApp Invoice</a>
+      {% elif share.chat_url %}
+        <a class="invoice-action whatsapp-action" href="{{ share.chat_url }}" target="_blank" rel="noopener noreferrer">Open WhatsApp chat</a>
+      {% endif %}
+      <button type="button" class="invoice-action share-action" data-prepare-pdf hidden>Share PDF Invoice</button>
+      <button type="button" class="invoice-action share-action" data-native-share hidden>Open share menu</button>
+      <button type="button" class="invoice-action" data-copy-invoice>Copy invoice text</button>
+    </div>
+    <p class="action-hint">{% if share.number %}<strong>Customer WhatsApp:</strong> +{{ share.number }}<br>Confirm the recipient before sending.{% else %}No valid WhatsApp number. Copy the message or download the PDF.{% endif %}
+    {% if share.chat_url and not share.message_url %}<br>Copy the full message before opening the chat.{% endif %}</p>
+    <p data-invoice-status role="status" aria-live="polite"></p>
+    <textarea data-invoice-message hidden readonly aria-label="Invoice message">{{ share.message }}</textarea>
+  </section>
+  <section class="action-group">
+    <h3>Documents</h3>
+    <div class="action-buttons">
+      <button type="button" class="invoice-action primary" onclick="window.print()">Print Invoice</button>
+      <a class="invoice-action" data-download-invoice href="?format=pdf" download="{{ share.filename }}">Download PDF</a>
+    </div>
+    <p class="action-hint">Print or save the customer invoice. Attach the PDF manually if device sharing is unavailable.</p>
+  </section>
 </div>
 <script>
 (() => {

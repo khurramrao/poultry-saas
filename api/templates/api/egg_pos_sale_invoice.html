@@ -596,18 +596,73 @@
                 margin: 12mm;
             }
         }
+
+        /* Staff controls are separate from the printable invoice. */
+        .invoice-toolbar {width:min(920px,calc(100% - 24px));margin:24px auto 12px;padding:20px 24px;background:#fff;border:1px solid #dce5e2;border-radius:16px;box-shadow:0 3px 16px #173f3209}
+        .workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+        .workspace-kicker{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#806022}
+        .workspace-heading h2{margin:5px 0;font-size:22px;color:var(--brand-green)}
+        .workspace-heading p{margin:0;font-size:12px;color:#60736a}
+        .workspace-reference{font-size:12px;font-weight:800;background:#f1f6f3;color:#173f32;padding:9px 12px;border-radius:8px}
+        .invoice-nav{display:flex;flex-wrap:wrap;gap:7px;padding:16px 0;border-bottom:1px solid #e3ebe7}
+        .invoice-nav .invoice-action{min-height:34px;font-weight:700;background:#f8faf9}
+        .invoice-nav .new-sale{background:#173f32;border-color:#173f32;box-shadow:none;color:white}
+        .action-layout{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:15px}
+        .invoice-share{display:contents}
+        .action-group{flex:1 1 200px;min-width:0;padding:12px;background:#f8faf9;border:1px solid #e3ebe7;border-radius:10px}
+        .action-group h3{margin:0 0 10px;font-size:11px;letter-spacing:.65px;text-transform:uppercase;color:#53685e}
+        .action-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+        .action-buttons .invoice-action{min-height:37px;padding:0 11px;font-size:12px;font-weight:700;gap:6px;text-align:center}
+        .action-buttons .invoice-action svg{width:15px;height:15px;flex:none}
+        .action-buttons .whatsapp-action{background:#187d49;border-color:#187d49;color:#fff}
+        .action-buttons .share-action{border-color:#a2c9b2;color:#18734a;background:#fff}
+        .dispatch-group{flex:0 1 182px;background:#f2f7ff;border-color:#d6e4f8}
+        .dispatch-group h3{color:#315888}
+        .action-hint{font-size:11px;line-height:1.45;color:#53685e;margin:9px 0 0;overflow-wrap:anywhere}
+        .invoice-share [data-invoice-status]:empty{display:none}
+        .invoice-share [data-invoice-status]{font-size:12px;line-height:1.4;color:#315c47;margin-top:8px}
+        .invoice-share [data-invoice-message]{margin-top:8px;font:inherit;font-size:12px;max-width:100%}
+        .invoice-page{margin-top:12px;box-shadow:0 3px 18px #173f3208}
+        .invoice-top-line{padding-bottom:10px;border-bottom:1px solid #e7eeea;color:#65796e;margin-bottom:22px}
+        .invoice-header{gap:24px;align-items:center}
+        .invoice-number{font-size:26px;letter-spacing:.2px}
+        .invoice-meta{gap:8px 10px;padding:13px 15px;background:#f7faf8;border:1px solid #e3ebe7;border-radius:10px;grid-template-columns:112px minmax(0,1fr)}
+        .meta-label{font-weight:700;color:#53685e;text-align:left}
+        .meta-value{overflow-wrap:anywhere}
+        .bill-box{background:#f7faf8;border-color:#e1ebe5}
+        .invoice-items th{background:#f3f7f4;border-top:0;color:#415d50}
+        .summary{max-width:100%}
+        .payment-position{gap:8px;margin-top:18px}
+        @media(max-width:720px){
+            .invoice-toolbar{width:calc(100% - 20px);margin:10px auto;padding:14px}
+            .invoice-nav .invoice-action.new-sale{min-height:36px;font-size:11px;border-radius:9px}
+            .action-group,.dispatch-group{flex:1 1 100%}
+            .action-buttons .invoice-action{min-height:44px}
+            .invoice-page{width:calc(100% - 20px);margin:10px auto;padding:15px;border:1px solid #e1e8ef;border-radius:12px}
+            .invoice-header{gap:15px}
+            .invoice-items th,.invoice-items td{padding:9px 4px;overflow-wrap:anywhere;font-size:11px}
+        }
+        @media print{
+            .invoice-toolbar{display:none!important}
+            .invoice-page{width:100%;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
+            .invoice-meta,.bill-box,.invoice-items th{background:#fff}
+            .invoice-header{grid-template-columns:minmax(0,1fr) 260px;gap:18px}
+            .invoice-meta{grid-template-columns:100px minmax(0,1fr);padding:8px}
+            .payment-position{grid-template-columns:repeat(3,minmax(0,1fr));break-inside:avoid}
+            .summary-wrap,.invoice-header,.bill-box,.invoice-footer{break-inside:avoid}
+            .invoice-items tr{break-inside:avoid}
+        }
     </style>
 </head>
 
 <body>
 
-<div class="invoice-page">
-
-    <!-- =========================================
-         SCREEN ACTIONS
-    ========================================== -->
-
-    <nav class="invoice-actions" aria-label="Retail POS invoice actions">
+<section class="invoice-toolbar" aria-label="Invoice workspace">
+    <div class="workspace-heading">
+        <div><div class="workspace-kicker">RAYNOOR RETAIL POS</div><h2>Invoice workspace</h2><p>Manage documents, customer sharing and dispatch.</p></div>
+        <span class="workspace-reference">{{ sale.sale_number }}</span>
+    </div>
+    <nav class="invoice-nav" aria-label="Retail POS navigation">
 
         <a href="{% url 'egg_pos_dashboard' %}" class="invoice-action">
             &#8962; POS Home
@@ -625,25 +680,27 @@
             Sale Detail
         </a>
 
+    </nav>
+    <div class="action-layout">
+        {% if invoice_share %}
+            {% include 'api/includes/invoice_sharing.html' with share=invoice_share only %}
+        {% else %}
+            <div class="action-group"><h3>Documents</h3><div class="action-buttons"><button type="button" class="invoice-action primary" onclick="window.print()">Print Invoice</button></div></div>
+        {% endif %}
         {% if not sale.is_reversed %}
+        <div class="action-group dispatch-group"><h3>Dispatch</h3><div class="action-buttons">
             {% if sale.online_order %}
-                {% include 'api/includes/parcel_label.html' with button_class='invoice-action' label_reference=sale.sale_number label_date=sale.sale_date label_name=sale.online_order.customer_name label_phone=sale.online_order.customer_phone label_address=sale.online_order.address label_total=sale.net_total label_due=sale.balance_due label_kind='delivered' only %}
+                {% include 'api/includes/parcel_label.html' with button_class='invoice-action parcel-action' label_reference=sale.sale_number label_date=sale.sale_date label_name=sale.online_order.customer_name label_phone=sale.online_order.customer_phone label_address=sale.online_order.address label_total=sale.net_total label_due=sale.balance_due label_kind='delivered' only %}
             {% else %}
                 {% firstof sale.customer_name sale.customer.name as parcel_name %}
                 {% firstof sale.customer_phone sale.customer.phone as parcel_phone %}
-                {% include 'api/includes/parcel_label.html' with button_class='invoice-action' label_reference=sale.sale_number label_date=sale.sale_date label_name=parcel_name label_phone=parcel_phone label_address=sale.customer.address label_total=sale.net_total label_due=sale.balance_due label_kind='invoice' only %}
+                {% include 'api/includes/parcel_label.html' with button_class='invoice-action parcel-action' label_reference=sale.sale_number label_date=sale.sale_date label_name=parcel_name label_phone=parcel_phone label_address=sale.customer.address label_total=sale.net_total label_due=sale.balance_due label_kind='invoice' only %}
             {% endif %}
+        </div><p class="action-hint">4 × 2 inch shipping label</p></div>
         {% endif %}
-
-        {% if invoice_share %}
-            {% include 'api/includes/invoice_sharing.html' with share=invoice_share only %}
-        {% endif %}
-
-        <button type="button" class="invoice-action primary" onclick="window.print()">
-            Print Invoice
-        </button>
-
-    </nav>
+    </div>
+</section>
+<div class="invoice-page">
 
 
     <!-- =========================================
