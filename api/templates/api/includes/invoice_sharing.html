@@ -1,0 +1,71 @@
+<div class="invoice-share" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+  {% if share.message_url %}
+    <a class="invoice-action primary" style="background:#187d49;border-color:#187d49" href="{{ share.message_url }}" target="_blank" rel="noopener noreferrer" title="Opens WhatsApp for {{ share.number }}; review before sending">WhatsApp Invoice</a>
+  {% elif share.chat_url %}
+    <a class="invoice-action" href="{{ share.chat_url }}" target="_blank" rel="noopener noreferrer">Open WhatsApp chat</a>
+  {% endif %}
+  <button type="button" class="invoice-action" data-copy-invoice>Copy invoice text</button>
+  <a class="invoice-action" data-download-invoice href="?format=pdf" download="{{ share.filename }}">Download PDF</a>
+  <button type="button" class="invoice-action" data-prepare-pdf hidden>Share PDF Invoice</button>
+  <button type="button" class="invoice-action primary" data-native-share hidden>Open share menu</button>
+  <span data-invoice-status role="status" aria-live="polite" style="font-size:12px;flex-basis:100%"></span>
+  <span style="font-size:11px;color:#687d91;flex-basis:100%">
+    {% if share.number %}WhatsApp recipient: +{{ share.number }}. Verify the customer before sending.{% else %}No valid WhatsApp mobile number on this invoice. Copy the message or download the PDF instead.{% endif %}
+    {% if share.chat_url and not share.message_url %}Long invoice: copy the full message, then open the WhatsApp chat and paste it.{% endif %}
+    PDF: choose the correct recipient in the device share menu or attach the downloaded file manually.
+  </span>
+  <textarea data-invoice-message hidden readonly aria-label="Invoice message">{{ share.message }}</textarea>
+</div>
+<script>
+(() => {
+  const script = document.currentScript;
+  const root = script.previousElementSibling;
+  const status = root.querySelector('[data-invoice-status]');
+  const text = root.querySelector('[data-invoice-message]');
+  const download = root.querySelector('[data-download-invoice]');
+  const prepare = root.querySelector('[data-prepare-pdf]');
+  const send = root.querySelector('[data-native-share]');
+  let file = null;
+  const tell = (message) => { status.textContent = message; };
+  root.querySelector('[data-copy-invoice]').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text.value);
+      tell('Invoice copied. Paste it into the customer’s WhatsApp chat.');
+    } catch (_) {
+      text.hidden = false;
+      text.style.width = '100%'; text.rows = 8; text.focus(); text.select();
+      tell('Select and copy the invoice text manually.');
+    }
+  });
+  // File sharing requires a secure context, compatible OS/browser and a user gesture.
+  if (typeof File !== 'function' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return;
+  try {
+    if (!navigator.canShare({files:[new File(['test'], 'test.pdf', {type:'application/pdf'})]})) return;
+  } catch (_) { return; }
+  prepare.hidden = false;
+  prepare.addEventListener('click', async () => {
+    file = null; send.hidden = true; prepare.disabled = true;
+    tell('Preparing private PDF…');
+    try {
+      const response = await fetch(download.href, {credentials:'same-origin', cache:'no-store', redirect:'error'});
+      if (!response.ok || !(response.headers.get('content-type') || '').toLowerCase().startsWith('application/pdf')) throw new Error('PDF unavailable');
+      file = new File([await response.blob()], download.download, {type:'application/pdf'});
+      if (!navigator.canShare({files:[file]})) throw new Error('File sharing unavailable');
+      send.hidden = false;
+      tell('PDF ready. Tap Open share menu, choose WhatsApp, then verify the recipient.');
+    } catch (_) {
+      file = null; tell('PDF sharing unavailable. Use Download PDF and attach it manually.');
+    } finally { prepare.disabled = false; }
+  });
+  send.addEventListener('click', async () => {
+    if (!file) return;
+    send.disabled = true;
+    try {
+      await navigator.share({files:[file]});
+      tell('Share menu completed. Check WhatsApp to confirm the invoice was sent.');
+    } catch (error) {
+      tell(error.name === 'AbortError' ? 'Sharing cancelled.' : 'Use Download PDF and attach it manually.');
+    } finally { send.disabled = false; file = null; send.hidden = true; }
+  });
+})();
+</script>

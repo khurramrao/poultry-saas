@@ -2056,12 +2056,28 @@ def reverse_pos_sale(request, sale_id):
 
 @login_required
 def sale_invoice(request, sale_id):
+    from django.http import FileResponse, HttpResponseForbidden
+    from django.utils.cache import add_never_cache_headers
+    from io import BytesIO
+    from api.services.invoice_sharing import invoice_data, render_invoice_pdf
+
     if not can_sell(request.user):
         return _deny(request)
-    sale=get_object_or_404(EggPOSSale.objects.select_related("created_by").prefetch_related("items__product","payments__recorded_by"),pk=sale_id)
+    sale=get_object_or_404(EggPOSSale.objects.select_related("created_by", "customer", "online_order").prefetch_related("items__product","payments__recorded_by"),pk=sale_id)
     if not can_manage(request.user) and sale.created_by_id != request.user.id:
         return _deny(request,"You can only view invoices for your own sales.")
-    return render(request,"api/egg_pos_sale_invoice.html",{"sale":sale,"can_manage_pos":can_manage(request.user)})
+    share = None if sale.is_reversed else invoice_data(sale)
+    if request.GET.get("format") == "pdf":
+        if share is None:
+            response = HttpResponseForbidden("Reversed invoices cannot be shared.")
+        else:
+            response = FileResponse(BytesIO(render_invoice_pdf(share)), as_attachment=True, filename=share["filename"], content_type="application/pdf")
+            response["X-Content-Type-Options"] = "nosniff"
+    else:
+        response = render(request,"api/egg_pos_sale_invoice.html",{"sale":sale,"can_manage_pos":can_manage(request.user),"invoice_share":share})
+    add_never_cache_headers(response)
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @login_required

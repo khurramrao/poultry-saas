@@ -1,0 +1,92 @@
+{# Internal-only parcel printing. No requests, no payment writes, no customer data in URLs. #}
+<span class="rn-parcel-print" style="display:inline-flex">
+  <button type="button" class="{{ button_class|default:'ep-btn' }}" data-parcel-open>Print Parcel Label</button>
+  <template data-parcel-data>
+    <span data-field="reference">{{ label_reference }}</span>
+    <span data-field="date">{{ label_date|date:'d M Y' }}</span>
+    <span data-field="name">{{ label_name|default_if_none:'' }}</span>
+    <span data-field="phone">{{ label_phone|default_if_none:'' }}</span>
+    <span data-field="address">{{ label_address|default_if_none:'' }}</span>
+    <span data-field="total">{{ label_total|floatformat:'2u' }}</span>
+    <span data-field="due">{{ label_due|floatformat:'2u' }}</span>
+    <span data-field="kind">{{ label_kind }}</span>
+  </template>
+</span>
+<script>
+(function(root) {
+  'use strict';
+  if (!root) return;
+  const button = root.querySelector('[data-parcel-open]');
+  const data = root.querySelector('[data-parcel-data]').content;
+  const field = name => data.querySelector('[data-field="' + name + '"]').textContent.trim();
+  button.addEventListener('click', function() {
+    // This blank window is opened synchronously from the user's click.
+    const w = window.open('', '_blank', 'popup,width=780,height=820');
+    if (!w) { window.alert('Please allow pop-ups for RayNoor and click Print Parcel Label again.'); return; }
+    const d = w.document;
+    d.open();
+    // Static markup only; customer details are inserted with textContent/value below.
+    d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RayNoor | Parcel label</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f2;font:14px Arial,Helvetica,sans-serif;color:#173f32}.panel{max-width:700px;margin:24px auto;padding:20px;background:white;border:1px solid #d7e2db;border-radius:14px}h1{font-size:21px;margin:0 0 8px}p{line-height:1.45}label{display:block;font-weight:bold;margin:10px 0 4px}input,textarea,select{font:inherit;width:100%;border:1px solid #aabdb2;border-radius:7px;padding:8px;color:#172b21;background:white}textarea{min-height:65px;resize:vertical}.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.controls button{font:inherit;font-weight:bold;background:#173f32;color:white;border:0;border-radius:8px;padding:10px 15px;cursor:pointer}.controls button.secondary{background:#edf2ef;color:#173f32}.controls button:disabled{opacity:.5;cursor:not-allowed}.info{font-size:12px;color:#52665b}.warning{font-weight:bold;color:#a02525;min-height:18px}.preview{overflow:auto;padding:4px 1px 10px}.label{width:4in;height:2in;box-sizing:border-box;padding:2.4mm 3mm;background:#fff;color:#000;display:flex;flex-direction:column;gap:0.8mm;font-family:Arial,Helvetica,sans-serif;outline:1px dashed #aab5ad;overflow:hidden}.head,.ref,.money{display:flex;align-items:center;justify-content:space-between;gap:2mm;flex:none}.head{border-bottom:1px solid #000;padding-bottom:0.8mm}.brand{font-weight:900;font-size:12pt;letter-spacing:.2pt}.tag{font-size:7.5pt;font-weight:bold;white-space:nowrap}.ref{font-size:8pt;font-weight:bold;white-space:nowrap}.recipient{flex:1 1 auto;min-height:0;overflow:hidden;font-size:10pt;line-height:1.13;overflow-wrap:anywhere}.recipient div{margin-bottom:.55mm}.recipient .name{font-weight:bold}.recipient .phone{font-weight:bold}.address{white-space:pre-wrap}.money{border-top:1px solid #000;padding-top:0.75mm;align-items:flex-end}.money-title{font-size:8pt;font-weight:900}.amount{font-size:15pt;font-weight:900;white-space:nowrap}.bill{font-size:8pt;margin-top:.45mm}.foot{font-size:7pt;text-align:center;flex:none;line-height:1.05}.print-only{display:none}
+@media print{html,body{margin:0!important;padding:0!important;background:white!important;color:black!important}.panel{margin:0;padding:0;border:0;border-radius:0;max-width:none;width:auto}.screen-only{display:none!important}.preview{padding:0;margin:0;overflow:visible}.label{outline:0;break-inside:avoid;page-break-inside:avoid}.a4 .label{outline:0.3pt dashed #777;outline-offset:-0.3pt}.invalid .label{display:none!important}.invalid .print-only{display:block;font-size:9pt}.label *{color:#000!important}}
+</style><style id="page-size">@page{size:4in 2in;margin:0}</style></head><body><main class="panel"><div class="screen-only"><h1>Parcel label · 4 × 2 inches</h1><p class="info">Check the delivery details before printing. Changes below are for this print only and do not update the invoice or customer record.</p><label for="recipient-name">Customer name</label><input id="recipient-name" autocomplete="off"><label for="recipient-phone">Phone number</label><input id="recipient-phone" autocomplete="off"><label for="recipient-address">Delivery address (include city / area)</label><textarea id="recipient-address" autocomplete="off"></textarea><label for="format">Paper format</label><select id="format"><option value="thermal">Zebra thermal — 4 × 2 inches</option><option value="a4">HP / A4 test — one actual-size label</option></select><p id="instructions" class="info"></p><p id="warning" class="warning" role="alert" aria-live="polite"></p><div class="controls"><button id="print" type="button">Print label</button><button id="close" type="button" class="secondary">Close</button></div><p class="info">Actual-size preview (101.6 × 50.8 mm when printed at 100%).</p></div>
+<div class="preview"><section class="label" aria-label="Parcel label"><div class="head"><span class="brand">RAYNOOR ORGANICS</span><span class="tag" id="status"></span></div><div class="ref"><span id="ref"></span><span id="date"></span></div><div class="recipient" id="recipient"><div class="name">TO: <span id="out-name"></span></div><div class="phone">TEL: <span id="out-phone"></span></div><div class="address" id="out-address"></div></div><div class="money"><div><div class="money-title" id="money-title"></div><div class="bill" id="bill"></div></div><div class="amount" id="amount"></div></div><div class="foot">raynoororganics.com</div></section><p class="print-only">Label not ready. Check recipient details and print again.</p></div></main></body></html>`);
+    d.close();
+    try { w.opener = null; } catch (e) { /* no external navigation */ }
+    const get = id => d.getElementById(id);
+    const text = (id, val) => { get(id).textContent = val; };
+    const money = val => {
+      const n = Number(val);
+      return Number.isFinite(n) ? 'Rs ' + n.toLocaleString('en-PK', {minimumFractionDigits:2,maximumFractionDigits:2}) : 'CHECK BILL';
+    };
+    get('recipient-name').value = field('name');
+    get('recipient-phone').value = field('phone');
+    get('recipient-address').value = field('address');
+    const kind = field('kind');
+    const total = field('total');
+    const due = field('due');
+    const delivered = kind === 'delivered';
+    const cod = kind === 'cod';
+    const paid = !cod && !delivered && Number(due) === 0;
+    text('ref', (cod ? 'Order: ' : 'Invoice: ') + field('reference'));
+    text('date', field('date'));
+    text('status', delivered ? 'DELIVERED' : cod ? 'COD' : paid ? 'PAID' : 'UNPAID');
+    text('money-title', delivered ? 'DO NOT COLLECT AGAIN' : cod ? 'AMOUNT TO COLLECT' : paid ? 'NOTHING TO COLLECT' : 'BALANCE DUE');
+    text('bill', 'Bill total: ' + money(total));
+    text('amount', delivered ? '—' : money(due));
+    function refresh() {
+      const name = get('recipient-name').value.trim(), phone = get('recipient-phone').value.trim(), address = get('recipient-address').value.trim();
+      text('out-name',name); text('out-phone',phone); text('out-address',address);
+      const a4 = get('format').value === 'a4';
+      d.body.classList.toggle('a4',a4);
+      get('page-size').textContent = a4 ? '@page{size:A4 portrait;margin:12mm}' : '@page{size:4in 2in;margin:0}';
+      text('instructions', (a4 ? 'Select HP, A4, portrait, scale 100% / actual size.' : 'Select Zebra, 4 × 2 inch label stock, landscape if required by the driver, scale 100% / actual size, no margins.') + ' Disable browser headers and footers. Check print preview shows one page.' + (delivered ? ' Delivered order: do not collect again; verify any unsettled rider cash separately.' : (!cod && !paid ? ' Balance due is an invoice receivable; verify collection arrangements with staff.' : '')));
+      const recipient = get('recipient');
+      recipient.style.fontSize = '10pt';
+      // Keep the address readable: reduce only to 9pt; never silently truncate.
+      for (let size=10; size>=9; size-=0.25) {
+        recipient.style.fontSize = size + 'pt';
+        if (recipient.scrollHeight <= recipient.clientHeight + 1) break;
+      }
+      const label = d.querySelector('.label');
+      const overflowing = recipient.scrollHeight > recipient.clientHeight + 1 || [...label.querySelectorAll('.head,.ref,.money,.recipient,.foot')].some(el => el.scrollWidth > el.clientWidth + 1);
+      let warning = '';
+      if (!name || !phone || !address) warning = 'Enter the customer name, phone and complete delivery address.';
+      else if (!total || !due || !Number.isFinite(Number(total)) || !Number.isFinite(Number(due)) || Number(total)<0 || Number(due)<0) warning = 'Invalid invoice amount. Reopen the invoice and verify the bill.';
+      else if (overflowing) warning = 'Details exceed the 4 × 2 label. Use shorter wording without losing essential delivery information.';
+      text('warning',warning);
+      d.body.classList.toggle('invalid',Boolean(warning));
+      get('print').disabled = Boolean(warning);
+      return !warning;
+    }
+    ['recipient-name','recipient-phone','recipient-address'].forEach(id=>get(id).addEventListener('input',refresh));
+    get('format').addEventListener('change',refresh);
+    get('print').addEventListener('click',function(){if(refresh()){w.focus();w.print();}});
+    get('close').addEventListener('click',()=>w.close());
+    w.addEventListener('beforeprint',refresh);
+    refresh();
+    w.focus();
+  });
+})(document.currentScript.previousElementSibling);
+</script>
