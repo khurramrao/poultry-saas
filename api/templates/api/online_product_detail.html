@@ -3,6 +3,7 @@
 {% block meta_description %}{% if offer.seo_description %}{{ offer.seo_description }}{% elif offer.description %}{{ offer.description|plain_product_description|truncatechars:155 }}{% else %}Order {{ offer.title|default:offer.product.name }} from RayNoor Organic Farms. Lahore delivery available.{% endif %}{% endblock %}
 {% block head_extras %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{% url 'raynoor_product_detail' offer_id=offer.pk %}">{% endblock %}
 {% block body %}
+{% include 'api/includes/flash_sale_styles.html' %}
 <div hidden id="rn-view-item" data-id="{{ offer.product.sku }}" data-name="{{ offer.title|default:offer.product.name }}" data-variant="{{ offer.pack_size }}" data-price="{{ offer.price_per_pack|stringformat:'f' }}"></div>
 <style>
   .pd-breadcrumb { display:flex; gap:8px; align-items:center; margin:24px 0; font-size:13px; color:#658274 }
@@ -62,6 +63,7 @@
   .pd-related-list a:hover { background:#e5f1e9 }
   @media(max-width:760px) { .pd-layout{grid-template-columns:1fr;gap:16px}.pd-gallery,.pd-info,.pd-details,.pd-related{padding:15px}.pd-main-art{min-height:0;aspect-ratio:1/1}.pd-thumb{width:76px;height:66px;flex-basis:76px} }
   @media(max-width:410px) { .pd-main-art{min-height:0;aspect-ratio:1/1}.pd-information{grid-template-columns:1fr 1fr} }
+  .pd-main-art{position:relative}.pd-info .rn-sale-amount,.pd-info .rn-regular-amount{font-size:clamp(25px,3vw,34px)}.pd-info .rn-old-price{font-size:16px}.pd-info .rn-sale-caption{font-size:13px}.pd-info .rn-price-block{margin:14px 0 10px}.pd-info .rn-sale-terms{margin:8px 0 14px}
 </style>
 <nav class="pd-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'raynoor_store' %}">Shop products</a><span aria-hidden="true">›</span><span>{{ offer.title|default:offer.product.name }}</span></nav>
 <div class="pd-layout">
@@ -72,6 +74,7 @@
       {% elif gallery %}
         <img id="pd-main-img" src="{% url 'raynoor_offer_gallery_photo' photo_id=gallery.0.pk %}" alt="{{ gallery.0.alt_text|default:offer.title|default:offer.product.name }}" width="560" height="380">
       {% else %}<span role="img" aria-label="{{ offer.product.get_category_display }}">{% if offer.product.category == "ghee" %}🫙{% elif offer.product.category == "honey" %}🍯{% elif offer.product.is_egg %}🥚{% else %}📦{% endif %}</span>{% endif %}
+      {% if flash %}<span class="rn-sale-badge" data-rn-sale-badge>Up to {{ flash.percent|floatformat:-1 }}% OFF</span>{% endif %}
     </div>
     {% if offer.has_photo or gallery %}
     <div class="pd-thumb-list" role="group" aria-label="Choose a product photo">
@@ -91,9 +94,11 @@
   <section class="pd-info" aria-labelledby="pd-title">
     <div class="pd-eyebrow">RayNoor Organic Farms · Lahore</div>
     <h1 id="pd-title">{{ offer.title|default:offer.product.name }}</h1>
-    <div class="pd-price" {% if flash %}style="text-decoration:line-through;font-size:19px;color:#64736a"{% endif %}>Rs {{ offer.price_per_pack|floatformat:0|intcomma }} <span class="muted small">/ pack</span></div>
-    {% include 'api/includes/flash_sale_price.html' %}
-    {% if flash %}<p class="small muted">Offer ends {{ flash.campaign.ends_at|date:"d M Y H:i" }} PKT. Cart uses regular line prices until the automatic discount is calculated.</p>{% endif %}
+    {% include 'api/includes/flash_sale_price.html' with regular_price=offer.price_per_pack %}
+    {% if flash %}
+    {% include 'api/includes/flash_sale_banner.html' with flash_banner=flash.campaign flash_max_percent=flash.percent compact=True %}
+    <div class="rn-sale-terms" data-rn-detail-sale-terms><details><summary>Flash sale terms · estimated price per pack</summary><p>Automatic savings are confirmed at checkout, subject to minimum order, stock, customer and campaign limits. No coupon stacking or pre-booking discounts. Delivery is extra.</p></details></div>
+    {% endif %}
     <div class="pd-tags"><span class="pd-tag">{{ offer.pack_label }}</span>{% if stock_packs %}<span class="pd-tag">✓ In stock</span>{% elif offer.prebooking_enabled %}<span class="pd-tag missing">Pre-Booking Open</span>{% else %}<span class="pd-tag missing">Out of stock</span>{% endif %}</div>
     <dl class="pd-information">
       <div><dt>Pack size</dt><dd>{{ offer.pack_label }}</dd></div>
@@ -115,7 +120,7 @@
           <button type="button" class="pd-qty-button" id="pd-qty-plus" aria-label="Increase quantity" {% if not stock_packs %}disabled{% endif %}>+</button>
         </div>
       </div>
-      <div class="pd-subtotal" aria-live="polite"><span>Product subtotal (delivery extra)</span><strong id="pd-line-total" data-unit-price="{{ offer.price_per_pack|stringformat:'f' }}">Rs {{ offer.price_per_pack|floatformat:0|intcomma }}</strong></div>
+      <div class="pd-subtotal" aria-live="polite"><span>Regular product subtotal (before discounts and delivery)</span><strong id="pd-line-total" data-unit-price="{{ offer.price_per_pack|stringformat:'f' }}">Rs {{ offer.price_per_pack|floatformat:0|intcomma }}</strong></div>
       <button type="submit" class="button" style="width:100%;min-height:51px" {% if not stock_packs %}disabled{% endif %}>🛒 Add to Cart</button>
     </form>
     {% elif offer.prebooking_enabled %}
@@ -179,4 +184,5 @@
   redraw();
 })();
 </script>
+{% include 'api/includes/flash_sale_behavior.html' %}
 {% endblock %}

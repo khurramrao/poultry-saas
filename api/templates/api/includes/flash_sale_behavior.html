@@ -1,0 +1,24 @@
+<script>
+(function(){
+  const blocks=[...document.querySelectorAll('[data-rn-sale-price]')];
+  if(!blocks.length)return;
+  let timer;
+  function expire(){
+    let remaining=0,changed=false;
+    blocks.forEach(block=>{
+      if(block.dataset.expired==='yes')return;
+      const end=Date.parse(block.dataset.expiry);
+      if(Number.isFinite(end)&&Date.now()<end){remaining++;return;}
+      block.dataset.expired='yes';changed=true;
+      block.classList.remove('rn-price-on-sale');
+      block.querySelectorAll('[data-rn-discounted]').forEach(el=>el.hidden=true);
+      block.querySelector('[data-rn-regular]').hidden=false;
+      const root=block.closest('article.card')||block.closest('.pd-layout');
+      if(root){root.querySelectorAll('[data-rn-sale-badge]').forEach(el=>el.hidden=true);if(root.matches('article.card'))root.dataset.flash='no';root.querySelectorAll('[data-rn-detail-sale-terms]').forEach(el=>el.hidden=true);}
+    });
+    if(changed)document.dispatchEvent(new Event('rn-flash-expired'));
+    if(!remaining)clearInterval(timer);
+  }
+  timer=setInterval(expire,1000);expire();
+})();
+</script>
