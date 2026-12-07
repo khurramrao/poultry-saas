@@ -58,7 +58,7 @@ def free_available(product_id, lock=False, excluding_order=None):
 
 
 @transaction.atomic
-def checkout_order(cart, *, account, name, phone, address, zone, note, promo_code="", expected_discount=None, marketing_source="", marketing_campaign=""):
+def checkout_order(cart, *, account, name, phone, address, zone, note, promo_code="", expected_discount=None, marketing_source="", marketing_campaign="", expected_flash_code=None):
     if not zone.is_active or not (zone.own_rider_allowed or zone.third_party_allowed):
         raise ValueError('Delivery is not available in this area yet.')
     if not cart or len(cart) > 20:
@@ -108,11 +108,20 @@ def checkout_order(cart, *, account, name, phone, address, zone, note, promo_cod
             f'Add Rs {missing:,.0f} more in products to checkout.'
         )
     from api.services.online_promotions import quote_promotion, normalize_phone
+    flash_packs = 0
     if promo_code:
         phone = normalize_phone(phone)
-    promo, discount = quote_promotion(promo_code, phone, [(o.product, amount) for o, _, _, amount in clean], subtotal, lock=True)
+        promo, discount = quote_promotion(promo_code, phone, [(o.product, amount) for o, _, _, amount in clean], subtotal, lock=True)
+    else:
+        from api.services.flash_sales import quote_flash
+        promo, discount, flash_packs = quote_flash([(o.product, amount, count) for o, count, _, amount in clean], subtotal, phone, lock=True)
+        actual_code = promo.code if promo else ''
+        if expected_flash_code is not None and expected_flash_code != actual_code:
+            raise ValueError('Flash sale availability changed. Review the updated total and place your order again.')
+        if expected_flash_code is None and promo:
+            raise ValueError('A flash sale is available. Review the updated checkout total before placing your order.')
     if expected_discount is not None and discount != Decimal(str(expected_discount)):
-        raise ValueError("Promo discount changed. Apply the code again before placing your order.")
+        raise ValueError("Discount changed. Review the updated total and place your order again.")
     # Lock in a deterministic product order, matching POS stock locks.
     for product_id, needed in sorted(by_product.items()):
         free = free_available(product_id, lock=True)
@@ -123,7 +132,7 @@ def checkout_order(cart, *, account, name, phone, address, zone, note, promo_cod
         account=account, customer_name=name, customer_phone=phone, address=address,
         zone=zone, note=note, subtotal=subtotal,
         marketing_source=marketing_source, marketing_campaign=marketing_campaign,
-        promotion=promo, promo_code=promo.code if promo else "", promo_discount=discount,
+        promotion=promo, promo_code=promo.code if promo else "", promo_discount=discount, flash_packs=flash_packs,
         delivery_fee=cash(zone.delivery_fee), total=cash(subtotal - discount + zone.delivery_fee),
         reserved_until=timezone.now() + timedelta(minutes=20),
     )

@@ -114,6 +114,9 @@ class OnlineDeliveryZone(models.Model):
 
 
 class OnlinePromotion(models.Model):
+    is_flash = models.BooleanField(default=False, verbose_name="Public flash sale (automatic)")
+    show_on_home = models.BooleanField(default=True, help_text="Show a homepage banner for an active flash sale.")
+    flash_pack_limit = models.PositiveIntegerField(null=True, blank=True, help_text="Maximum discounted packs across the campaign; blank means unlimited.")
     code = models.CharField(max_length=40, unique=True)
     discount_type = models.CharField(max_length=10, choices=[('percent','Percentage'),('fixed','Fixed rupees')])
     discount_value = models.DecimalField(max_digits=12, decimal_places=2)
@@ -150,6 +153,10 @@ class OnlinePromotion(models.Model):
                 raise ValidationError({field:'Enter a positive amount or leave blank.'})
         if self.minimum_subtotal is not None and self.minimum_subtotal < 0:
             raise ValidationError({'minimum_subtotal':'Cannot be negative.'})
+        if self.is_flash and (self.discount_type != 'percent' or self.eligibility != 'all'):
+            raise ValidationError('Public flash sales must use a percentage discount and be open to all customers.')
+        if self.flash_pack_limit is not None and self.flash_pack_limit <= 0:
+            raise ValidationError({'flash_pack_limit': 'Enter a positive pack limit or leave blank.'})
         if self.eligibility == 'selected':
             from api.services.online_promotions import normalize_phone
             try:
@@ -187,6 +194,7 @@ class OnlineOrder(models.Model):
     subtotal = models.DecimalField(max_digits=14, decimal_places=2)
     promotion = models.ForeignKey(OnlinePromotion, null=True, blank=True, on_delete=models.PROTECT, related_name="orders")
     promo_code = models.CharField(max_length=40, blank=True)
+    flash_packs = models.PositiveIntegerField(default=0, help_text="Snapshot of packs discounted by the public flash sale.")
     marketing_source = models.CharField(max_length=24, blank=True, default="")
     marketing_campaign = models.CharField(max_length=64, blank=True, default="")
     promo_discount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))

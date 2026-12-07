@@ -27,6 +27,12 @@ def quote_promotion(code, phone, lines, subtotal, *, lock=False):
     if lock:
         qs = qs.select_for_update()
     promo = qs.filter(code=code).first()
+    if not promo or promo.is_flash:
+        raise ValueError('Promo code is invalid, inactive or expired.')
+    return _quote(promo, phone, lines, subtotal)
+
+
+def _quote(promo, phone, lines, subtotal):
     now = timezone.now()
     if not promo or not promo.is_active or not promo.starts_at <= now < promo.ends_at:
         raise ValueError('Promo code is invalid, inactive or expired.')
@@ -45,9 +51,10 @@ def quote_promotion(code, phone, lines, subtotal, *, lock=False):
             today = today.replace(day=1)
         start = timezone.make_aware(datetime.combine(today, time.min), timezone.get_current_timezone())
         customer_used = customer_used.filter(created_at__gte=start)
-    if promo.per_customer_limit is not None and customer_used.count() >= promo.per_customer_limit:
+    if phone and promo.per_customer_limit is not None and customer_used.count() >= promo.per_customer_limit:
         raise ValueError('You have reached the usage limit for this promo code.')
-    delivered = OnlineOrder.objects.filter(customer_phone=phone, status=OnlineOrder.DELIVERED).exists()
+    delivered = (OnlineOrder.objects.filter(customer_phone=phone, status=OnlineOrder.DELIVERED).exists()
+                 if promo.eligibility != 'all' else False)
     if promo.eligibility == 'new' and delivered:
         raise ValueError('This code is for first-time online customers only.')
     if promo.eligibility == 'returning' and not delivered:

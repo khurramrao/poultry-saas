@@ -91,7 +91,9 @@
   <section class="pd-info" aria-labelledby="pd-title">
     <div class="pd-eyebrow">RayNoor Organic Farms · Lahore</div>
     <h1 id="pd-title">{{ offer.title|default:offer.product.name }}</h1>
-    <div class="pd-price">Rs {{ offer.price_per_pack|floatformat:0|intcomma }} <span class="muted small">/ pack</span></div>
+    <div class="pd-price" {% if flash %}style="text-decoration:line-through;font-size:19px;color:#64736a"{% endif %}>Rs {{ offer.price_per_pack|floatformat:0|intcomma }} <span class="muted small">/ pack</span></div>
+    {% include 'api/includes/flash_sale_price.html' %}
+    {% if flash %}<p class="small muted">Offer ends {{ flash.campaign.ends_at|date:"d M Y H:i" }} PKT. Cart uses regular line prices until the automatic discount is calculated.</p>{% endif %}
     <div class="pd-tags"><span class="pd-tag">{{ offer.pack_label }}</span>{% if stock_packs %}<span class="pd-tag">✓ In stock</span>{% elif offer.prebooking_enabled %}<span class="pd-tag missing">Pre-Booking Open</span>{% else %}<span class="pd-tag missing">Out of stock</span>{% endif %}</div>
     <dl class="pd-information">
       <div><dt>Pack size</dt><dd>{{ offer.pack_label }}</dd></div>

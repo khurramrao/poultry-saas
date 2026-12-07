@@ -224,14 +224,16 @@
   <a class="store-cart-shortcut" href="{% url 'raynoor_cart' %}">View Cart{% if cart_count %} ({{ cart_count }}){% endif %} →</a>
 </section>
 {% if not zones_active %}<div class="notice" role="status">Lahore delivery zones are being configured. You can browse the store, but checkout will become available after delivery areas and charges are activated.</div>{% endif %}
+{% include 'api/includes/flash_sale_banner.html' %}
 <section class="shop-section" id="shop-products" aria-labelledby="shop-heading">
   <div class="store-filter-row" aria-label="Filter products">
     <button type="button" class="store-filter is-active" data-filter="all" aria-pressed="true">All Products</button>
+    {% if flash_banner %}<button type="button" class="store-filter" data-filter="flash" aria-pressed="false">⚡ Flash Sale</button>{% endif %}
     {% for key, label in categories %}<button type="button" class="store-filter" data-filter="{{ key }}" aria-pressed="false">{{ label }}</button>{% endfor %}
   </div>
   <div class="cards">
   {% for row in products %}
-    <article class="card" data-category="{{ row.offer.product.category }}">
+    <article class="card" data-category="{{ row.offer.product.category }}" data-flash="{% if row.flash %}yes{% else %}no{% endif %}">
       <a class="product-card-link" href="{% url 'raynoor_product_detail' offer_id=row.offer.id %}" aria-label="View {{ row.offer.title|default:row.offer.product.name }} details">
       {% if row.offer.has_photo %}
         <div class="egg-art product-photo-frame photo-{{ row.offer.photo_fit }} category-{{ row.offer.product.category }}"><img src="{% url 'raynoor_offer_photo' offer_id=row.offer.pk %}?v={{ row.offer.photo_updated_at|date:'U' }}" alt="{{ row.offer.photo_alt|default:row.offer.title|default:row.offer.product.name }}" loading="lazy" decoding="async" width="340" height="340" style="object-position:{{ row.offer.photo_position }}"></div>
@@ -242,7 +244,8 @@
       <h3>{{ row.offer.title|default:row.offer.product.name }}</h3>
       </a>
       <p class="muted small">{{ row.offer.pack_label }}{% if not row.offer.product.is_egg and row.offer.product.size_label %} · {{ row.offer.product.size_label }}{% endif %}</p>
-      <div class="store-price-row"><span class="price num">Rs {{ row.offer.price_per_pack|floatformat:0|intcomma }}</span>{% if row.stock_packs %}<span class="tag">In stock</span>{% elif row.offer.prebooking_enabled %}<span class="store-prebook-tag">Pre-Booking Open</span>{% else %}<span class="store-sold-out">Out of stock</span>{% endif %}</div>
+      <div class="store-price-row"><span class="price num" {% if row.flash %}style="text-decoration:line-through;font-size:15px;color:#68766d"{% endif %}>Rs {{ row.offer.price_per_pack|floatformat:0|intcomma }}</span>{% if row.stock_packs %}<span class="tag">In stock</span>{% elif row.offer.prebooking_enabled %}<span class="store-prebook-tag">Pre-Booking Open</span>{% else %}<span class="store-sold-out">Out of stock</span>{% endif %}</div>
+      {% include 'api/includes/flash_sale_price.html' with flash=row.flash %}
       {% if row.stock_packs %}
       <form method="post" action="{% url 'raynoor_cart_update' %}">{% csrf_token %}
         <input type="hidden" name="offer_id" value="{{ row.offer.id }}">
@@ -273,8 +276,9 @@
   buttons.forEach(btn=>btn.addEventListener('click',()=>{
     const category=btn.dataset.filter;
     buttons.forEach(other=>{const active=other===btn;other.classList.toggle('is-active',active);other.setAttribute('aria-pressed',String(active));});
-    cards.forEach(card=>{card.hidden=category!=='all' && card.dataset.category!==category;});
+    cards.forEach(card=>{card.hidden=category==='flash'?card.dataset.flash!=='yes':category!=='all' && card.dataset.category!==category;});
   }));
+  if(new URLSearchParams(location.search).get('flash')==='1'){const b=buttons.find(x=>x.dataset.filter==='flash');if(b)b.click();}
 })();
 </script>
 {% endblock %}

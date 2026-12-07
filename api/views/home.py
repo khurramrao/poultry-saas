@@ -25,4 +25,5 @@ from api.services.aggregate_traffic import measure_page
 
 @measure_page("home")
 def home(request):
-    return render(request, "api/home.html")
+    from api.services.flash_sales import homepage_banner
+    return render(request, "api/home.html", homepage_banner())

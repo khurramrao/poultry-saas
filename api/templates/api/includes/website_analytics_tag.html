@@ -1,7 +1,7 @@
 {% if not request.user.is_staff and not request.user.is_superuser %}
-<div id="rn-analytics-choice" hidden style="position:fixed;bottom:12px;left:12px;right:12px;z-index:9999;max-width:360px;margin:auto;background:#fff;color:#173f32;border:1px solid #cdded4;border-radius:14px;padding:10px;box-shadow:0 5px 22px #0002;font:14px/1.5 system-ui">
-  <strong>Optional Google Analytics</strong><button type="button" id="rn-analytics-close" aria-label="Dismiss without consent" style="float:right;background:none;border:0;cursor:pointer">×</button><p style="margin:4px 0 8px">Allow optional analytics cookies? Shopping works either way. Anonymous totals are counted separately.</p>
-  <button type="button" id="rn-analytics-yes" style="background:#173f32;color:white;border:0;border-radius:7px;padding:9px 14px">Allow analytics</button>
+<div id="rn-analytics-choice" hidden style="max-width:720px;width:calc(100% - 28px);margin:12px auto 4px;background:#f7faf7;color:#173f32;border:1px solid #dce7dd;border-radius:12px;padding:12px 15px;font:13px/1.5 system-ui;box-sizing:border-box">
+  <strong>Your privacy matters</strong><button type="button" id="rn-analytics-close" aria-label="Dismiss without consent" style="float:right;background:none;border:0;cursor:pointer">×</button><p style="margin:4px 0 8px">Allow optional Google Analytics cookies to help us understand how our shop is used. Shopping works either way. Anonymous page totals are counted separately.</p>
+  <button type="button" id="rn-analytics-yes" style="background:#173f32;color:white;border:0;border-radius:7px;padding:9px 14px">Accept analytics</button>
   <button type="button" id="rn-analytics-no" style="background:white;border:1px solid #9eb6a6;border-radius:7px;padding:9px 14px">Decline</button>
 </div>
 <button type="button" id="rn-analytics-settings" style="display:block;margin:8px auto;color:#48675a;background:transparent;border:0;text-decoration:underline;font:12px system-ui">Analytics preferences</button>

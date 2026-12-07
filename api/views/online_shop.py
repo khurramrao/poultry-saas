@@ -27,6 +27,7 @@ from api.models.egg_pos_prebooking import (
 from api.services.online_shop import checkout_order, action_order, free_available, cash
 from api.services.online_combined_cart import inspect_cart
 from api.services.aggregate_traffic import measure_page, count_event
+from api.services.flash_sales import catalogue, cart_preview
 
 
 PHONE = re.compile(r'^03\d{9}$')
@@ -116,8 +117,10 @@ def product_detail(request, offer_id):
     )
     stock_packs = min(24, free_available(offer.product_id) // offer.pack_size)
     cart_count = request.session.get('raynoor_cart', {}).get(str(offer.pk), 1)
+    sale_row = {'offer':offer, 'stock_packs':stock_packs}
+    sale_context = catalogue([sale_row])
     return render(request, 'api/online_product_detail.html', {
-        **_context(request), 'offer': offer, 'gallery': gallery,
+        **_context(request), **sale_context, 'flash':sale_row['flash'], 'offer': offer, 'gallery': gallery,
         'related_offers': related_offers, 'stock_packs': stock_packs,
         'selected_packs': cart_count,
         'zones_active': OnlineDeliveryZone.objects.filter(is_active=True).exists(),
@@ -250,8 +253,9 @@ def storefront(request):
     for offer in offers:
         available = free_available(offer.product_id)
         products.append({'offer': offer, 'stock_packs': min(24, available // offer.pack_size)})
+    sale_context = catalogue(products)
     return render(request, 'api/online_storefront.html', {
-        **_context(request), 'products': products,
+        **_context(request), **sale_context, 'products': products,
         'categories': [(key, label) for key, label in RetailProductCategory.options()
                        if any(r['offer'].product.category == key for r in products)],
         'zones_active': OnlineDeliveryZone.objects.filter(is_active=True).exists(),
@@ -306,9 +310,12 @@ def cart(request):
     rows, subtotal, mixed, issue = inspect_cart(cart_data)
     if not cart_data:
         issue = ''
+    context = _context(request)
+    account = context['account']
     return render(request, 'api/online_cart.html', {
-        **_context(request), 'rows':rows, 'subtotal':subtotal,
+        **context, 'rows':rows, 'subtotal':subtotal,
         'mixed_prebooking':mixed, 'cart_issue':issue,
+        **cart_preview(rows, subtotal, phone=(account.phone or '') if account else '', mixed=mixed, issue=issue),
         'analytics_cart_event':request.session.pop('rn_cart_event', None),
     })
 
@@ -362,6 +369,7 @@ def checkout(request):
     error_field = None
     promo_preview = None
     promo_discount = Decimal("0.00")
+    preview_phone = request.POST.get('phone','') if request.method == 'POST' else (account.phone or '' if account else '')
     if request.method == 'POST':
         try:
             _limit(request, 'checkout', 15, 3600)
@@ -394,6 +402,8 @@ def checkout(request):
                 error_field = 'phone'
                 raise ValueError('Use your account phone number, or sign out to order as a guest.')
             promo_code = (request.POST.get('promo_code') or '').strip().upper()
+            if mixed and request.POST.get('quoted_flash_code'):
+                raise ValueError('Stock availability changed. Flash discounts do not apply to combined pre-bookings. Review the updated quote.')
             if promo_code and mixed:
                 raise ValueError('Promo codes are available for in-stock checkout only.')
             if request.POST.get('apply_promo'):
@@ -467,7 +477,8 @@ def checkout(request):
                     checkout_account = _bind_checkout_phone(account, phone)
                     order = checkout_order(request.session.get('raynoor_cart', {}), account=checkout_account,
                         name=name, phone=phone, address=address, zone=zone, note=note,
-                        promo_code=promo_code, expected_discount=request.POST.get("quoted_discount") if promo_code else None,
+                        promo_code=promo_code, expected_discount=(request.POST.get("quoted_discount") if promo_code else request.POST.get('quoted_flash_discount')),
+                        expected_flash_code=request.POST.get('quoted_flash_code') if not promo_code else None,
                         marketing_source=source, marketing_campaign=campaign)
                     _save_checkout_address(request, checkout_account, zone, address)
                 request.session['raynoor_cart'] = {}
@@ -478,8 +489,9 @@ def checkout(request):
             if error_field or str(error).startswith('This mobile number cannot be saved'):
                 field_errors[error_field or 'phone'] = str(error)
             messages.error(request, str(error))
+    flash_context = cart_preview(rows, subtotal, phone=preview_phone, mixed=mixed, issue=issue)
     return render(request, 'api/online_checkout.html', {
-        **_context(request), 'rows':rows, 'subtotal':subtotal, 'zones':zones,
+        **_context(request), **flash_context, 'rows':rows, 'subtotal':subtotal, 'zones':zones,
         'field_errors':field_errors, 'mixed_prebooking':mixed, 'request_token':str(_mixed_booking_token(request)) if mixed else '',
     })
 

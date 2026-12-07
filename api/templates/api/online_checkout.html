@@ -10,7 +10,7 @@
 <div class="breadcrumbs"><a href="{% url 'raynoor_cart' %}">Cart</a> / {% if mixed_prebooking %}Pre-booking{% else %}Checkout{% endif %}</div>
 <h1>{% if mixed_prebooking %}Request One Combined Delivery{% else %}Checkout{% endif %}</h1>
 {% if mixed_prebooking %}
-  <div class="mixed-checkout-intro"><strong>Some items need pre-booking.</strong> We're recording one request for everything in your cart, including items available today. <strong>Nothing is reserved, charged or confirmed yet.</strong> The whole order will be reconfirmed before one delivery is arranged.</div>
+  <div class="mixed-checkout-intro"><strong>Some items need pre-booking.</strong> We're recording one request for everything in your cart, including items available today. <strong>Nothing is reserved, charged or confirmed yet.</strong> The whole order will be reconfirmed before one delivery is arranged. Flash sale discounts and private coupon codes apply to in-stock checkout only.</div>
 {% else %}
   <div class="shop-minimum-note"><strong>Minimum product order: Rs 1,000.</strong> Delivery charges are additional. Some delivery zones have a higher minimum.</div>
 {% endif %}
@@ -28,6 +28,8 @@
     {% if mixed_prebooking %}<div class="alert"><strong>Delivery date and time:</strong> Our RayNoor team will call you, check availability, and agree one delivery schedule for all products. You do not need to choose a date now.</div>{% endif %}
     <div class="field"><label for="note">Delivery instructions (optional)</label><textarea id="note" name="note" maxlength="500" rows="2">{{ request.POST.note|default:'' }}</textarea></div>
     {% if not mixed_prebooking %}
+    {% if not promo_preview %}<input type="hidden" name="quoted_flash_code" value="{{ flash_preview.code|default:'' }}"><input type="hidden" name="quoted_flash_discount" value="{{ flash_discount|default:0|unlocalize }}">{% endif %}
+    {% if flash_preview and not promo_preview %}<div class="alert" style="background:#eaf6ee;border-color:#bddcc9;color:#174b33" id="flashApplied" data-expires="{{ flash_preview.ends_at|date:'c' }}"><strong>⚡ Flash sale savings applied: Rs {{ flash_discount|floatformat:2 }}</strong><br><small>Checked again when you place the order. Only one promotion applies; a private coupon replaces the flash sale. <span id="flashCountdown"></span></small></div>{% endif %}
     <div class="field"><label for="promo_code">Have a promo code?</label><input id="promo_code" name="promo_code" maxlength="40" autocomplete="off" value="{{ request.POST.promo_code|default:'' }}" placeholder="Enter private promo code"></div>
     <button type="submit" name="apply_promo" value="1" class="button alt">Apply promo code</button>
     {% if promo_preview %}<input type="hidden" id="quoted_discount" name="quoted_discount" value="{{ promo_discount|unlocalize }}"><div class="alert" id="promoApplied" data-expires="{{ promo_preview.ends_at|date:'c' }}">{{ promo_preview.code }} applied. Save Rs {{ promo_discount|floatformat:2 }}. <span id="promoCountdown"></span></div>{% endif %}
@@ -38,7 +40,7 @@
   <aside class="card"><h3>{% if mixed_prebooking %}Your combined request{% else %}Your order{% endif %}</h3>
     {% for row in rows %}<div class="summary-row"><span>{{ row.count }} × {{ row.offer.title|default:row.offer.product.name }} ({{ row.offer.pack_label }}) {% if row.needs_prebooking %}<span class="mixed-checkout-pill">Awaiting stock</span>{% endif %}</span><b>Rs {{ row.amount|floatformat:0|intcomma }}</b></div>{% endfor %}
     <div class="summary-row"><b>Products subtotal</b><b>Rs {{ subtotal|floatformat:0|intcomma }}</b></div>
-    {% if promo_preview %}<div class="summary-row" id="promoSummary"><span>Promo discount</span><b>− Rs {{ promo_discount|floatformat:2 }}</b></div>{% endif %}
+    {% if promo_preview %}<div class="summary-row" id="promoSummary"><span>Promo discount</span><b>− Rs {{ promo_discount|floatformat:2 }}</b></div>{% elif flash_preview %}<div class="summary-row" id="flashSummary"><span>Flash sale discount</span><b>− Rs {{ flash_discount|floatformat:2 }}</b></div>{% endif %}
     <div class="summary-row"><span>Single delivery charge{% if mixed_prebooking %} (quote){% endif %}</span><span id="feePreview">Choose an area</span></div>
     <div class="summary-row"><b>{% if mixed_prebooking %}Combined quote{% else %}Total COD{% endif %}</b><b id="totalPreview">Choose an area</b></div>
     <p id="minimumPreview" class="disabled-note" aria-live="polite" role="status"></p>
@@ -50,13 +52,14 @@
 (function(){
  const select=document.getElementById('zone'); if(!select)return;
  const sub=Number('{{ subtotal|unlocalize }}');
- let discount=Number('{{ promo_discount|default:0|unlocalize }}');
+ let discount=Number('{% if promo_preview %}{{ promo_discount|unlocalize }}{% else %}{{ flash_discount|default:0|unlocalize }}{% endif %}');
  const promo=document.getElementById('promo_code'); const quoted=document.getElementById('quoted_discount');
  const applied=document.getElementById('promoApplied');
- function resetPromo(){discount=0;if(quoted)quoted.value='';if(applied)applied.hidden=true;const summary=document.getElementById('promoSummary');if(summary)summary.hidden=true;refresh();}
+ function resetPromo(){if(!applied)return;discount=0;if(quoted)quoted.value='';if(applied)applied.hidden=true;const summary=document.getElementById('promoSummary');if(summary)summary.hidden=true;refresh();}
  if(promo)promo.addEventListener('input',resetPromo);
  const phone=document.getElementById('phone');if(phone)phone.addEventListener('input',resetPromo);
  if(applied){const expires=Date.parse(applied.dataset.expires);function tick(){if(applied.hidden)return;const left=Math.max(0,Math.floor((expires-Date.now())/1000));if(!left){resetPromo();return;}document.getElementById('promoCountdown').textContent='Expires in '+Math.floor(left/86400)+'d '+Math.floor(left%86400/3600)+'h '+Math.floor(left%3600/60)+'m '+left%60+'s';}tick();setInterval(tick,1000);}
+ const flash=document.getElementById('flashApplied');if(flash){const expiry=Date.parse(flash.dataset.expires);function tickFlash(){const s=Math.max(0,Math.ceil((expiry-Date.now())/1000));document.getElementById('flashCountdown').textContent=s?'Ends in '+Math.floor(s/3600)+'h '+Math.floor(s/60)%60+'m '+s%60+'s.':'Offer ended. Review the updated price on submission.';}tickFlash();setInterval(tickFlash,1000);}
  function refresh(){
   const option=select.selectedOptions[0]; const fee=Number(option?.dataset.fee);
   const min=Math.max(1000,Number(option?.dataset.min)||0); const ready=Boolean(option?.value);
