@@ -59,7 +59,7 @@ class PrebookingDeliveryQuoteTests(TestCase):
 
         wa = build_prebooking_whatsapp(book)
         self.assertIn("Rs 1,050", wa["message"])
-        self.assertIn("per tray", wa["message"])
+        self.assertIn("1 tray (30 eggs) × Rs 1,050 = *Rs 1,050*", wa["message"])
         self.assertIn("3:00 PM – 5:00 PM", wa["message"])
         self.assertIn("tentative", wa["message"])
         self.assertIn("your order is not yet confirmed", wa["message"])

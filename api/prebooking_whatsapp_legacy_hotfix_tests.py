@@ -52,7 +52,7 @@ class WhatsAppPrebookingLegacyCompatibilityTests(SimpleTestCase):
         msg = build_prebooking_whatsapp(self._booking(new_fields=True))["message"]
         self.assertIn("Rs 1,050", msg)
         self.assertIn("3:00 PM – 5:00 PM", msg)
-        self.assertIn("*Quoted Items Total:* Rs 1,050", msg)
+        self.assertIn("*Quoted Total: Rs 1,050*", msg)
 
     def test_partially_priced_new_booking_has_no_misleading_total(self):
         msg = build_prebooking_whatsapp(self._booking(new_fields=True, partial=True))["message"]

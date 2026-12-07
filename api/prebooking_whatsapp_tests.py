@@ -54,8 +54,8 @@ class PrebookingWhatsAppTests(TestCase):
         content = parse_qs(url.query)["text"][0]
         self.assertIn(self.booking.booking_number, content)
         self.assertIn("Maira Malik", content)
-        self.assertIn("1. Organic Egg*\n1 dozen (12 eggs)", content)
-        self.assertIn("2. White Egg 607*\n1 dozen (12 eggs)", content)
+        self.assertIn("▪ *Organic Egg*\n1 dozen (12 eggs)", content)
+        self.assertIn("▪ *White Egg 607*\n1 dozen (12 eggs)", content)
         self.assertIn("Total:* 24 eggs", content)
         self.assertIn("10 Nov 2026", content)
         self.assertIn("Johar Town, Lahore", content)

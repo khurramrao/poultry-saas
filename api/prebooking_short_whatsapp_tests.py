@@ -34,8 +34,8 @@ class ShortWhatsAppTests(SimpleTestCase):
         self.assertIn("Thank you for choosing", message)
         self.assertIn("Your Pre-Booking Confirmation", message)
         self.assertIn("RNPRE-000017", message)
-        self.assertIn("Rs 1,050 per tray", message)
-        self.assertIn("*Quoted Items Total:* Rs 1,050", message)
+        self.assertIn("Rs 1,050 = *Rs 1,050*", message)
+        self.assertIn("*Quoted Total: Rs 1,050*", message)
         self.assertIn("3:00 PM – 5:00 PM", message)
         self.assertIn("your order is not yet confirmed", message)
         self.assertEqual(parse_qs(urlparse(result["url"]).query)["text"][0], message)
@@ -44,12 +44,12 @@ class ShortWhatsAppTests(SimpleTestCase):
         msg = build_prebooking_whatsapp(self.booking(priced=False, window=False))["message"]
         self.assertNotIn("Rs 1,050", msg)
         self.assertNotIn("Preferred Delivery Time", msg)
-        self.assertIn("1. Organic Egg*\n1 tray (30 eggs)", msg)
+        self.assertIn("▪ *Organic Egg*\n1 tray (30 eggs)", msg)
 
     def test_partial_prices_are_not_misleading(self):
         msg = build_prebooking_whatsapp(self.booking(partial=True))["message"]
         self.assertIn("Not finalized (some rates missing)", msg)
-        self.assertNotIn("*Quoted Items Total:* Rs 1,050", msg)
+        self.assertNotIn("*Quoted Total: Rs 1,050*", msg)
 
     def test_status_labels_change_without_side_effects(self):
         booking = self.booking()
@@ -71,12 +71,12 @@ class ShortWhatsAppTests(SimpleTestCase):
         for status in ("awaiting_stock", "contact_customer", "confirmed"):
             booking.status = status
             msg = build_prebooking_whatsapp(booking)["message"]
-            self.assertIn("2 trays (60 eggs) × Rs 249.25 per tray", msg)
-            self.assertIn("*Amount: Rs 498.50*", msg)
-            self.assertIn("*Amount: Rs 0*", msg)
-            self.assertIn("*Quoted Items Total:* Rs 498.50", msg)
+            self.assertIn("2 trays (60 eggs) × Rs 249.25 = *Rs 498.50*", msg)
+            self.assertIn("= *Rs 498.50*", msg)
+            self.assertIn("= *Rs 0*", msg)
+            self.assertIn("*Quoted Total: Rs 498.50*", msg)
         lines[1].quoted_unit_price = None
         msg = build_prebooking_whatsapp(booking)["message"]
         self.assertIn("Rate not set", msg)
         self.assertIn("Not finalized", msg)
-        self.assertNotIn("*Amount: Rs 0*", msg)
+        self.assertNotIn("= *Rs 0*", msg)

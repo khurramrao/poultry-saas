@@ -42,7 +42,7 @@ class PrebookingWhatsAppBrandingTests(TestCase):
         message = result["message"]
         self.assertIn("*RayNoor Organic Farms*", message)
         self.assertIn("*Your Pre-Booking Confirmation*", message)
-        self.assertIn("Thank you for choosing *RayNoor Organic Farms*!", message)
+        self.assertIn("Thank you for choosing RayNoor!", message)
         self.assertIn("Muhammad Altaf", message)
         self.assertIn(self.booking.booking_number, message)
         self.assertIn("Organic Egg", message)
@@ -51,7 +51,7 @@ class PrebookingWhatsAppBrandingTests(TestCase):
         self.assertIn("13 Nov 2026", message)
         self.assertIn("Awaiting stock", message)
         self.assertIn("your order is not yet confirmed", message)
-        self.assertIn("We look forward to serving you!", message)
+        self.assertIn("For changes, please reply to this WhatsApp message.", message)
         self.assertIn("please reply to this WhatsApp message", message)
         self.assertEqual(parse_qs(urlparse(result["url"]).query)["text"][0], message)
         self.assertEqual(result["label"], "Send Booking Receipt")

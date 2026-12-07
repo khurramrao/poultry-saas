@@ -36,7 +36,7 @@ def _money(value):
         return None
 
 
-def _line_label(line, index, partially_priced=False):
+def _line_label(line, partially_priced=False):
     qty = int(line.quantity)
     units = {
         "egg": ("egg", "eggs"), "pack6": ("6-egg pack", "6-egg packs"),
@@ -48,7 +48,7 @@ def _line_label(line, index, partially_priced=False):
         singular = getattr(line.product, "retail_pack_noun", "jar")
         plural = {"pouch": "pouches", "box": "boxes"}.get(singular, singular + "s")
     product_name = _single_line(getattr(line.product, "name", "Eggs"))
-    text = f"*{index}. {product_name}*\n{qty} {singular if qty == 1 else plural}"
+    text = f"▪ *{product_name}*\n{qty} {singular if qty == 1 else plural}"
     if getattr(line.product, "is_egg", line.unit != "jar"):
         text += f" ({line.eggs_count} eggs)"
     elif line.unit != "jar":
@@ -57,13 +57,13 @@ def _line_label(line, index, partially_priced=False):
     if amount is not None:
         rate = _money(amount)
         if rate is not None:
-            text += f" × {rate} per {singular}"
+            text += f" × {rate}"
             line_total = getattr(line, "quoted_line_total", None)
             if line_total is None:
                 line_total = Decimal(str(amount)) * qty
             formatted_total = _money(line_total)
             if formatted_total is not None:
-                text += f"\n*Amount: {formatted_total}*"
+                text += f" = *{formatted_total}*"
     elif partially_priced:
         text += " | Rate not set"
     return text
@@ -72,8 +72,7 @@ def _line_label(line, index, partially_priced=False):
 def _status_content(status):
     if status == "awaiting_stock":
         return ("Your Pre-Booking Confirmation", "Awaiting stock",
-                "Receipt only; your order is not yet confirmed. "
-                "We'll update you after checking stock and delivery.", "Send Booking Receipt")
+                "Receipt only; your order is not yet confirmed. Delivery is tentative until stock is confirmed.", "Send Booking Receipt")
     if status == "contact_customer":
         return ("Pre-Booking Stock Update", "Stock reported available - awaiting your reply",
                 "Please reply to confirm that you still want this booking.", "Request Confirmation")
@@ -117,12 +116,11 @@ def build_prebooking_whatsapp(booking):
         f"*{heading}*",
         "",
         f"Assalam-o-Alaikum {_single_line(booking.customer_name)},",
-        "Thank you for choosing *RayNoor Organic Farms*!",
+        "Thank you for choosing RayNoor!",
         f"*Booking Ref:* {_single_line(booking.booking_number)}",
         "",
-        "📦 *YOUR ORDER*",
-        "\n\n".join(_line_label(line, index, partially_priced)
-                    for index, line in enumerate(lines, 1)),
+        "*Order Details:*",
+        "\n".join(_line_label(line, partially_priced) for line in lines),
         "",
         f"*Total:* {total_label}",
     ]
@@ -139,9 +137,9 @@ def build_prebooking_whatsapp(booking):
             money_total = _money(total)
             if money_total:
                 if getattr(booking, "online_delivery_fee_quote", None) is not None:
-                    content.append(f"*Quoted Items Total:* {money_total}")
+                    content.append(f"*Quoted Total: {money_total}*")
                 else:
-                    content.append(f"*Quoted Items Total:* {money_total} (delivery charges extra, if any)")
+                    content.append(f"*Quoted Total: {money_total}*\n_Delivery charges excluded, if applicable._")
         else:
             content.append("*Quoted Items Total:* Not finalized (some rates missing)")
 
@@ -152,18 +150,18 @@ def build_prebooking_whatsapp(booking):
         if total is not None:
             content.append(f"*Combined Quote:* {_money(Decimal(total) + Decimal(fee))}")
         content.append("Available items will wait with pre-booked items; nothing is reserved yet.")
-    content.extend(["", "🚚 *DELIVERY DETAILS*"])
+    content.extend(["", "*Delivery Details:*"])
     if getattr(booking, "expected_date", None):
-        date_label = '*Agreed Delivery Date:*' if website else '*Requested Date:*'
+        date_label = '*Agreed Delivery Date:*' if website else 'Date:'
         suffix = '' if website else ' (tentative)'
         content.append(f"{date_label} {booking.expected_date.strftime('%d %b %Y')}{suffix}")
     window = getattr(booking, "delivery_window_display", "") or ""
     if window:
-        time_label = '*Agreed Delivery Window:*' if website else '*Preferred Delivery Time:*'
+        time_label = '*Agreed Delivery Window:*' if website else 'Time:'
         suffix = '' if website else ' (tentative)'
         content.append(f"{time_label} {_single_line(window)}{suffix}")
     if getattr(booking, "delivery_area", ""):
-        content.append(f"*Delivery Area:* {_single_line(booking.delivery_area)}")
+        content.append(f"Address: {_single_line(booking.delivery_area)}")
     if getattr(booking, "online_delivery_address", ""):
         content.append(f"*Requested Address:* {_single_line(booking.online_delivery_address)}")
     content.extend([
@@ -173,7 +171,6 @@ def build_prebooking_whatsapp(booking):
         *( ["The delivery schedule was discussed with our team; final dispatch remains subject to stock availability and confirmation."]
            if website and booking.status != 'confirmed' else [] ),
         "For changes, please reply to this WhatsApp message.",
-        "We look forward to serving you! 💚",
     ])
     message = "\n".join(content)
     return {
