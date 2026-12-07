@@ -2119,7 +2119,11 @@ def sale_invoice(request, sale_id):
     else:
         response = render(request,"api/egg_pos_sale_invoice.html",{"sale":sale,"can_manage_pos":can_manage(request.user),"invoice_share":share})
     add_never_cache_headers(response)
-    response["Referrer-Policy"] = "no-referrer"
+    # Staff invoice contains same-origin POST forms protected by Django CSRF.
+    # Keep the Referer/Origin for those forms, but never send it cross-origin.
+    response["Referrer-Policy"] = (
+        "no-referrer" if request.GET.get("format") == "pdf" else "same-origin"
+    )
     return response
 
 

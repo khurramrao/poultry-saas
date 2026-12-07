@@ -1,7 +1,7 @@
 from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from api.models.egg_pos import EggPOSSale, EggPOSUserAccess
@@ -103,3 +103,27 @@ class CustomerInvoiceLinkTests(TestCase):
         url = 'https://raynoororganics.com/invoice/view/example/'
         message = parse_qs(urlsplit(whatsapp_url(data, url)).query)['text'][0]
         self.assertIn('*View your invoice online:*\n' + url, message)
+
+    def test_staff_invoice_csrf_protected_share(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        url = self.invoice_url()
+        page = client.get(url, secure=True)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page['Referrer-Policy'], 'same-origin')
+        token = client.cookies['csrftoken'].value
+        payload = {'customer_link_action': 'share', 'csrfmiddlewaretoken': token}
+        self.assertEqual(client.post(url, payload, secure=True).status_code, 403)
+        self.assertEqual(client.post(url, payload, secure=True, HTTP_ORIGIN='https://evil.example').status_code, 403)
+        self.assertFalse(CustomerInvoiceLink.objects.exists())
+        response = client.post(url, payload, secure=True, HTTP_ORIGIN='https://testserver', HTTP_REFERER='https://testserver'+url)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Referrer-Policy'], 'no-referrer')
+        message = parse_qs(urlsplit(response['Location']).query)['text'][0]
+        public = client.get(urlsplit(message.splitlines()[-1]).path, secure=True)
+        self.assertEqual(public['Referrer-Policy'], 'no-referrer')
+        pdf = client.get(url+'?format=pdf', secure=True)
+        self.assertEqual(pdf['Referrer-Policy'], 'no-referrer')
+        response = client.post(url, {'customer_link_action':'revoke','csrfmiddlewaretoken':token}, secure=True, HTTP_REFERER='https://testserver'+url)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(CustomerInvoiceLink.objects.exists())
