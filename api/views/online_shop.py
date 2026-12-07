@@ -27,6 +27,7 @@ from api.models.egg_pos_prebooking import (
 from api.services.online_shop import checkout_order, action_order, free_available, cash
 from api.services.online_combined_cart import inspect_cart
 from api.services.aggregate_traffic import measure_page, count_event
+from api.services import meta_pixel
 from api.services.flash_sales import catalogue, cart_preview
 
 
@@ -268,6 +269,7 @@ def cart_change(request):
     if request.POST.get('clear_cart') == '1':
         request.session['raynoor_cart'] = {}
         request.session.pop('rn_cart_event', None)
+        request.session.pop('rn_meta_cart_event', None)
         return redirect('raynoor_cart')
     try:
         offer_id = int(request.POST.get('offer_id', ''))
@@ -278,6 +280,7 @@ def cart_change(request):
             cart.pop(str(offer_id), None)
             request.session['raynoor_cart'] = cart
             request.session.pop('rn_cart_event', None)
+            request.session.pop('rn_meta_cart_event', None)
             return redirect('raynoor_cart')
         offer = OnlineOffer.objects.filter(pk=offer_id, is_active=True,
                                            product__is_active=True).select_related('product').first()
@@ -298,6 +301,9 @@ def cart_change(request):
         if amount > previous and request.COOKIES.get('rn_analytics_consent') == 'yes' and not request.user.is_staff and not request.user.is_superuser:
             from api.services.website_analytics import item_payload
             request.session['rn_cart_event'] = item_payload(offer, amount - previous)
+        if amount > previous and meta_pixel.allowed(request):
+            from api.services.website_analytics import item_payload
+            request.session['rn_meta_cart_event'] = item_payload(offer, amount - previous)
         request.session.modified = True
     except (ValueError, TypeError) as error:
         messages.error(request, str(error))
@@ -317,6 +323,7 @@ def cart(request):
         'mixed_prebooking':mixed, 'cart_issue':issue,
         **cart_preview(rows, subtotal, phone=(account.phone or '') if account else '', mixed=mixed, issue=issue),
         'analytics_cart_event':request.session.pop('rn_cart_event', None),
+        'meta_cart_event':request.session.pop('rn_meta_cart_event', None),
     })
 
 
@@ -484,6 +491,9 @@ def checkout(request):
                 request.session['raynoor_cart'] = {}
                 _remember_guest_order(request, order.token)
                 request.session.modified = True
+                if meta_pixel.allowed(request):
+                    request.session['rn_meta_receipt'] = {'token': order.token, 'payload': meta_pixel.order_payload(order)}
+                    return redirect('raynoor_meta_receipt')
                 return redirect('raynoor_order_tracking', token=order.token)
         except (ValueError, TypeError, ArithmeticError) as error:
             if error_field or str(error).startswith('This mobile number cannot be saved'):
@@ -587,6 +597,24 @@ def _order_status_context(order):
         steps.append({'number': i+1, 'label': name, 'state': stage, 'is_current': stage == 'current'})
     return {'expired': expired, 'is_stopped': cancelled, 'status_label': status_label,
             'status_note': status_note, 'progress_steps': steps}
+
+
+@require_GET
+@never_cache
+def meta_receipt(request):
+    receipt = request.session.get('rn_meta_receipt')
+    if not receipt:
+        return redirect('raynoor_store')
+    if request.GET.get('continue') == '1' or not meta_pixel.allowed(request):
+        request.session.pop('rn_meta_receipt', None)
+        return redirect('raynoor_order_tracking', token=receipt['token'])
+    payload = receipt.pop('payload', None)
+    request.session['rn_meta_receipt'] = receipt
+    response = render(request, 'api/online_meta_receipt.html', {'meta_purchase': payload})
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
+    response['Referrer-Policy'] = 'no-referrer'
+    return response
 
 
 @never_cache

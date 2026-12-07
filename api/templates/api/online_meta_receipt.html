@@ -1,0 +1,12 @@
+{% extends 'api/online_base.html' %}
+{% block page_title %}Order received · RayNoor{% endblock %}
+{% block body %}
+<section class="hero" style="text-align:center">
+  <span class="eyebrow">RayNoor Organic Farms</span>
+  <h1 style="margin-inline:auto">Thank you for your order!</h1>
+  <p class="lead" style="margin-inline:auto">Your cash-on-delivery order has been received and is awaiting confirmation. No payment has been collected.</p>
+  <a class="button" href="{% url 'raynoor_meta_receipt' %}?continue=1">View your order &amp; tracking details →</a>
+</section>
+{{ meta_purchase|json_script:'rn-meta-purchase' }}
+{% include 'api/includes/meta_pixel_tag.html' %}
+{% endblock %}

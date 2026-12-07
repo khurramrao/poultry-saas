@@ -188,6 +188,7 @@ urlpatterns += [
     path('shop/checkout/', online_shop.checkout, name='raynoor_checkout'),
     path('shop/booking/<uuid:token>/', online_shop.combined_prebooking_receipt, name='raynoor_combined_prebooking_receipt'),
     path('shop/track/', online_shop.lookup_order_status, name='raynoor_order_lookup'),
+    path('shop/order-confirmed/', online_shop.meta_receipt, name='raynoor_meta_receipt'),
     path('shop/order/<str:token>/', online_shop.tracking, name='raynoor_order_tracking'),
     path('shop/order/<str:token>/invoice/', online_shop.order_document, name='raynoor_order_document'),
     path('shop/google/start/', customer_accounts.google_start, name='raynoor_google_start'),

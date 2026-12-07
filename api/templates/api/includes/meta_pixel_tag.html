@@ -1,0 +1,11 @@
+{% load static meta_pixel %}
+{% raynoor_meta_pixel_id as pixel_id %}
+{% if pixel_id and not request.user.is_staff and not request.user.is_superuser %}
+<div id="rn-marketing-choice" hidden style="max-width:720px;width:calc(100% - 28px);margin:12px auto 4px;background:#f7faf7;color:#173f32;border:1px solid #dce7dd;border-radius:12px;padding:12px 15px;font:13px/1.5 system-ui;box-sizing:border-box">
+  <strong>Optional advertising cookies</strong><p style="margin:4px 0 8px">Allow Meta (Facebook and Instagram) to measure shopping activity and advertising performance. Meta receives browser and shopping event information. Shopping works either way.</p>
+  <button type="button" id="rn-marketing-yes" style="background:#173f32;color:white;border:0;border-radius:7px;padding:9px 14px">Accept marketing</button>
+  <button type="button" id="rn-marketing-no" style="background:white;border:1px solid #9eb6a6;border-radius:7px;padding:9px 14px">Decline</button>
+</div>
+<button type="button" id="rn-marketing-settings" style="display:block;margin:8px auto;color:#48675a;background:transparent;border:0;text-decoration:underline;font:12px system-ui">Marketing preferences</button>
+<script defer src="{% static 'js/raynoor_meta_pixel.js' %}" id="rn-meta-config" data-pixel-id="{{ pixel_id }}"></script>
+{% endif %}
