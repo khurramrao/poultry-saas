@@ -1,12 +1,14 @@
 import json
 import os
 from decimal import Decimal
+from datetime import timedelta
+from django.utils import timezone
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from api.models.egg_pos import EggPOSProduct, EggPOSInventoryLot, EggPOSSupplier
-from api.models.online_shop import OnlineOffer, OnlineDeliveryZone, OnlineOrder
+from api.models.online_shop import OnlineOffer, OnlineDeliveryZone, OnlineOrder, OnlinePromotion
 
 
 @patch.dict(os.environ, {'RAYNOOR_META_PIXEL_ID': '1573218591308415'})
@@ -64,3 +66,21 @@ class MetaPixelTests(TestCase):
         self.assertRedirects(self.client.get(receipt+'?continue=1'),reverse('raynoor_order_tracking',kwargs={'token':order.token}),fetch_redirect_response=False)
         self.assertNotContains(self.client.get(reverse('raynoor_order_tracking',kwargs={'token':order.token})), 'rn-meta-config')
         self.assertRedirects(self.client.get(receipt),reverse('raynoor_store'),fetch_redirect_response=False)
+
+    def test_combined_consent_only_once_and_private_pages_excluded(self):
+        for url in (reverse('home'), reverse('raynoor_store'), reverse('raynoor_product_detail', args=[self.offer.pk])):
+            page=self.client.get(url)
+            self.assertContains(page, 'id="rn-cookie-banner"', count=1)
+            self.assertContains(page, 'id="rn-cookie-settings"', count=1)
+            self.assertNotContains(page, 'id="rn-marketing-choice"')
+            self.assertNotContains(page, 'id="rn-analytics-choice"')
+        self.client.force_login(self.staff)
+        self.assertNotContains(self.client.get(reverse('raynoor_store')), 'id="rn-cookie-banner"')
+
+    def test_meta_checkout_uses_flash_discounted_product_value(self):
+        sale=OnlinePromotion.objects.create(code='METATEST15', is_flash=True, discount_type='percent', discount_value=15, ends_at=timezone.now()+timedelta(hours=1), per_customer_limit=None)
+        sale.products.add(self.offer.product)
+        self.add()
+        page=self.client.get(reverse('raynoor_cart'))
+        self.assertContains(page, 'id="rn-meta-checkout" data-value="850.00"')
+        self.assertEqual(page.context['subtotal'], Decimal('1000.00'))

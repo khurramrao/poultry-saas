@@ -10,7 +10,7 @@
 {% block body %}
 {{ analytics_cart_event|json_script:"rn-cart-event" }}
 {{ meta_cart_event|json_script:"rn-meta-cart-event" }}
-{% if not mixed_prebooking and not cart_issue and subtotal >= 1000 %}<div hidden id="rn-meta-checkout" data-value="{{ subtotal|stringformat:'f' }}">{% for row in rows %}<span data-id="{{ row.offer.product.sku }}" data-price="{{ row.offer.price_per_pack|stringformat:'f' }}" data-quantity="{{ row.count }}"></span>{% endfor %}</div>{% endif %}
+{% if not mixed_prebooking and not cart_issue and subtotal >= 1000 %}<div hidden id="rn-meta-checkout" data-value="{% if flash_preview %}{{ flash_subtotal|floatformat:"2u" }}{% else %}{{ subtotal|floatformat:"2u" }}{% endif %}">{% for row in rows %}<span data-id="{{ row.offer.product.sku }}" data-price="{{ row.offer.price_per_pack|stringformat:'f' }}" data-quantity="{{ row.count }}"></span>{% endfor %}</div>{% endif %}
 <div class="rnc" id="rn-cart-ui">
 <div class="breadcrumbs"><a href="{% url 'raynoor_store' %}">Shop products</a> / Cart</div>
 <header class="rnc-head"><div><span class="eyebrow">RayNoor Organic Farms</span><h1>Your shopping cart</h1><p class="rnc-sub">Review your selection before checkout.</p></div><nav class="rnc-steps" aria-label="Checkout progress"><strong aria-current="step">1. Cart</strong><span aria-hidden="true">›</span><span>2. Checkout</span><span aria-hidden="true">›</span><span>3. Confirmation</span></nav></header>

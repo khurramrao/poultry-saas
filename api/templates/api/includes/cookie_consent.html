@@ -1,0 +1,24 @@
+{% load static meta_pixel %}
+{% raynoor_meta_pixel_id as consent_pixel_id %}
+{% if not request.user.is_staff and not request.user.is_superuser %}
+<style>
+#rn-cookie-banner[hidden],#rn-cookie-options[hidden],#rn-cookie-settings[hidden]{display:none!important}
+#rn-cookie-banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10000;width:min(1080px,calc(100% - 28px));max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;padding:18px 22px;background:#fffdf8;color:#173f32;border:1px solid #d8d0b5;border-top:3px solid #b18a3c;border-radius:15px;box-shadow:0 12px 40px #102a2233;font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;text-align:left}
+#rn-cookie-banner *{box-sizing:border-box}#rn-cookie-banner .rncookie-main{display:flex;align-items:center;gap:18px;justify-content:space-between}#rn-cookie-banner .rncookie-copy{flex:1;min-width:0}#rn-cookie-banner .rncookie-brand{display:flex;gap:8px;align-items:center;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;font-weight:800;color:#846423;margin-bottom:4px}#rn-cookie-banner h2{font:700 20px/1.25 Georgia,serif;color:#173f32;margin:0 0 5px;letter-spacing:0}#rn-cookie-banner p{font:13px/1.5 system-ui,sans-serif;color:#51675a;margin:0;max-width:570px}#rn-cookie-banner .rncookie-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-shrink:0}#rn-cookie-banner button{font:700 12px/1.25 system-ui,sans-serif;border:1px solid #173f32;border-radius:8px;padding:11px 13px;min-height:42px;background:#fff;color:#173f32;cursor:pointer;white-space:normal}#rn-cookie-banner #rn-cookie-accept{background:#173f32;color:white}#rn-cookie-banner button:focus-visible,#rn-cookie-settings:focus-visible{outline:3px solid #b18a3c;outline-offset:3px}#rn-cookie-banner #rn-cookie-customize{border-color:transparent;background:transparent;text-decoration:underline}#rn-cookie-options{border-top:1px solid #e2e6dc;margin-top:14px;padding-top:12px}#rn-cookie-options label{display:flex;align-items:center;gap:10px;padding:7px 0;color:#173f32;font-size:13px}#rn-cookie-options input{accent-color:#173f32;width:18px;height:18px;flex-shrink:0}#rn-cookie-options small{display:block;color:#596d62;font-size:12px}#rn-cookie-settings{display:block;margin:8px auto;color:inherit;background:transparent;border:0;text-decoration:underline;cursor:pointer;font:12px system-ui}
+@media(max-width:850px){#rn-cookie-banner .rncookie-main{display:block}#rn-cookie-banner .rncookie-actions{margin-top:12px;flex-shrink:1}}@media(max-width:480px){#rn-cookie-banner{top:8px;width:calc(100% - 16px);padding:14px 15px;max-height:calc(100dvh - 16px)}#rn-cookie-banner .rncookie-actions{display:grid;grid-template-columns:1fr 1fr}#rn-cookie-banner #rn-cookie-customize{grid-column:1/-1;min-height:32px;padding:6px}#rn-cookie-banner h2{font-size:19px}}
+</style>
+<section id="rn-cookie-banner" hidden aria-labelledby="rn-cookie-title" data-marketing="{% if consent_pixel_id %}1{% else %}0{% endif %}">
+  <div class="rncookie-main">
+    <div class="rncookie-copy"><div class="rncookie-brand">RayNoor Organics · Privacy</div><h2 id="rn-cookie-title">Your privacy matters</h2><p>We use essential cookies to run our shop. With your permission, optional cookies help us understand website activity{% if consent_pixel_id %} and measure our advertising{% endif %}. You can shop without accepting optional cookies.</p></div>
+    <div class="rncookie-actions"><button type="button" id="rn-cookie-accept">Accept all cookies</button><button type="button" id="rn-cookie-reject">Reject optional</button><button type="button" id="rn-cookie-customize" aria-expanded="false" aria-controls="rn-cookie-options">Preferences</button></div>
+  </div>
+  <div id="rn-cookie-options" hidden>
+    <label><input type="checkbox" checked disabled><span><strong>Essential cookies</strong><small>Required for the shopping cart, security and checkout.</small></span></label>
+    <label><input type="checkbox" id="rn-cookie-analytics"><span><strong>Analytics cookies</strong><small>Google Analytics helps us understand website usage.</small></span></label>
+    {% if consent_pixel_id %}<label><input type="checkbox" id="rn-cookie-marketing"><span><strong>Marketing cookies</strong><small>Meta (Facebook and Instagram) receives browser and shopping event information to measure advertising.</small></span></label>{% endif %}
+    <button type="button" id="rn-cookie-save">Save preferences</button>
+  </div>
+</section>
+<button type="button" id="rn-cookie-settings" hidden>Cookie preferences</button>
+<script defer src="{% static 'js/raynoor_cookie_consent.js' %}"></script>
+{% endif %}

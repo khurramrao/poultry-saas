@@ -8,5 +8,6 @@
   <a class="button" href="{% url 'raynoor_meta_receipt' %}?continue=1">View your order &amp; tracking details →</a>
 </section>
 {{ meta_purchase|json_script:'rn-meta-purchase' }}
+{% include 'api/includes/cookie_consent.html' %}
 {% include 'api/includes/meta_pixel_tag.html' %}
 {% endblock %}

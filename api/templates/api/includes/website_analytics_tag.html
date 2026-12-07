@@ -1,15 +1,10 @@
 {% if not request.user.is_staff and not request.user.is_superuser %}
-<div id="rn-analytics-choice" hidden style="max-width:720px;width:calc(100% - 28px);margin:12px auto 4px;background:#f7faf7;color:#173f32;border:1px solid #dce7dd;border-radius:12px;padding:12px 15px;font:13px/1.5 system-ui;box-sizing:border-box">
-  <strong>Your privacy matters</strong><button type="button" id="rn-analytics-close" aria-label="Dismiss without consent" style="float:right;background:none;border:0;cursor:pointer">×</button><p style="margin:4px 0 8px">Allow optional Google Analytics cookies to help us understand how our shop is used. Shopping works either way. Anonymous page totals are counted separately.</p>
-  <button type="button" id="rn-analytics-yes" style="background:#173f32;color:white;border:0;border-radius:7px;padding:9px 14px">Accept analytics</button>
-  <button type="button" id="rn-analytics-no" style="background:white;border:1px solid #9eb6a6;border-radius:7px;padding:9px 14px">Decline</button>
-</div>
-<button type="button" id="rn-analytics-settings" style="display:block;margin:8px auto;color:#48675a;background:transparent;border:0;text-decoration:underline;font:12px system-ui">Analytics preferences</button>
+{% include 'api/includes/cookie_consent.html' %}
 <script>
 (function(){
   'use strict';
-  const id='G-X0Z6Q37YN1', sources={whatsapp:'message',tiktok:'social',facebook:'social',instagram:'social',youtube:'social',google:'organic',email:'email'}, box=document.getElementById('rn-analytics-choice');
-  if(!['raynoororganics.com','www.raynoororganics.com'].includes(location.hostname)){document.getElementById('rn-analytics-settings').hidden=true;return;}
+  const id='G-X0Z6Q37YN1', sources={whatsapp:'message',tiktok:'social',facebook:'social',instagram:'social',youtube:'social',google:'organic',email:'email'};
+  if(!['raynoororganics.com','www.raynoororganics.com'].includes(location.hostname)){return;}
   const get=k=>{const x=document.cookie.split('; ').find(v=>v.startsWith(k+'='));return x?x.substring(k.length+1):'';};
   const set=(k,v,age)=>{document.cookie=k+'='+v+'; Path=/; SameSite=Lax; Max-Age='+age+(location.protocol==='https:'?'; Secure':'');};
   const slug=v=>/^[a-z][a-z0-9_-]{0,63}$/.test(v||'')&&!/\d{7,}/.test(v)?v:'';
@@ -29,11 +24,12 @@
     if(a){try{sessionStorage.removeItem('rn_checkout_key');}catch(e){}}
     const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+id;s.referrerPolicy='no-referrer';document.head.appendChild(s);
   }
-  document.getElementById('rn-analytics-close').onclick=()=>{box.hidden=true;try{sessionStorage.setItem('rn_analytics_dismissed','1');}catch(e){}};
-  document.getElementById('rn-analytics-settings').onclick=()=>{box.hidden=false;};
-  document.getElementById('rn-analytics-yes').onclick=()=>{set('rn_analytics_consent','yes',15552000);box.hidden=true;start();};
-  document.getElementById('rn-analytics-no').onclick=()=>{window['ga-disable-'+id]=true;set('rn_analytics_consent','no',15552000);set('rn_utm_source','',0);set('rn_utm_campaign','',0);for(const part of document.cookie.split(';')){const k=part.split('=')[0].trim();if(k==='_ga'||k.startsWith('_ga_')){set(k,'',0);document.cookie=k+'=; Max-Age=0; Path=/; Domain='+location.hostname;}}box.hidden=true;if(started)location.reload();};
-  if(get('rn_analytics_consent')==='yes')start();else if(get('rn_analytics_consent')!=='no'){let dismissed=false;try{dismissed=sessionStorage.getItem('rn_analytics_dismissed')==='1';}catch(e){}if(!dismissed)box.hidden=false;}
+  function applyConsent(){
+    if(get('rn_analytics_consent')==='yes')start();
+    else window['ga-disable-'+id]=true;
+  }
+  document.addEventListener('rn:cookie-consent',applyConsent);
+  applyConsent();
 })();
 </script>
 {% endif %}
