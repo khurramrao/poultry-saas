@@ -83,6 +83,10 @@
 @media(max-width:1100px){.pb-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.pb-column-head,.pb-record>summary{grid-template-columns:minmax(160px,1.6fr) minmax(160px,1.7fr) minmax(95px,1fr) minmax(110px,1.1fr)}.pb-column-head span:last-child,.pb-record>summary>.pb-cell:nth-child(5){display:none}}
 @media(max-width:760px){.pb-head h2{font-size:20px}.pb-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pb-stat{padding:13px}.pb-stat strong{font-size:22px}.pb-filter{grid-template-columns:1fr}.pb-filter-submit{justify-content:flex-start}.pb-grid{grid-template-columns:1fr}.pb-full{grid-column:auto}.pb-item{grid-template-columns:1.25fr .7fr .95fr 1fr;gap:5px;padding:8px}.pb-detail-grid{grid-template-columns:1fr}.pb-list .pb-column-head{display:none}.pb-list:not([data-view="cards"]){display:block}.pb-record>summary{grid-template-columns:1fr auto!important;gap:8px 14px}.pb-record>summary>.pb-cell:nth-child(1){grid-column:1;grid-row:1}.pb-record>summary>.pb-cell:nth-child(4){grid-column:2;grid-row:1}.pb-record>summary>.pb-cell:nth-child(2){grid-column:1/-1;grid-row:2}.pb-record>summary>.pb-cell:nth-child(3){grid-column:1;grid-row:3}.pb-record>summary>.pb-cell:nth-child(5){grid-column:2;grid-row:3;display:block}.pb-list[data-view="cards"]{display:block;padding:0}.pb-list[data-view="cards"] .pb-record{margin:10px;border:1px solid #e2eaf0}.pb-head-actions{width:100%}.pb-head-actions .pb-button{flex:1}.pb-panel-top{align-items:flex-start}}
 @media(max-width:450px){.pb-stats{grid-template-columns:repeat(2,1fr)}.pb-stat-top{gap:5px}.pb-stat small{font-size:10px}.pb-record>summary{padding:14px}.pb-filter{padding:12px}.pb-tabs{padding:0 12px 13px}.pb-panel-top{padding:14px}.pb-entry-body{padding:12px}.pb-item .pb-input{padding:6px;font-size:11px}}
+
+.pb-item{grid-template-columns:minmax(0,2fr) minmax(65px,.6fr) minmax(95px,.9fr) minmax(100px,.85fr) minmax(90px,.75fr);align-items:center}
+.pb-line-total{font-weight:750;color:#173f32;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:760px){.pb-item{grid-template-columns:1fr 1fr;gap:8px}.pb-item-head{display:none}.pb-entry-line select[name^="product_"]{grid-column:1/-1}.pb-line-total::before{content:"Line total: ";font-weight:600}.pb-line-total{text-align:left}}
 </style>
 {% endblock %}
 {% block egg_pos_content %}
@@ -128,7 +132,7 @@
       <details class="pb-record" id="booking-{{ booking.id }}">
         <summary>
           <div class="pb-cell"><div class="pb-name">{{ booking.customer_name }}</div><div class="pb-id">{{ booking.booking_number }} {% if booking.channel == 'online' %}<span class="pb-web-source"><i class="fa-solid fa-globe" aria-hidden="true"></i> Booked via RayNoor Website</span>{% else %}· {{ booking.get_channel_display }}{% endif %}</div><div class="pb-small">{{ booking.created_at|date:"d M Y, h:i A" }}</div></div>
-          <div class="pb-cell"><div class="pb-itemline">{% for line in booking.lines.all %}<div>{{ line.product.name }} · <strong>{{ line.quantity }} {{ line.get_unit_display }}</strong>{% if line.quoted_unit_price != None %} <span class="pb-small">· Rs {{ line.quoted_unit_price|floatformat:2|intcomma }} / {{ line.quoted_rate_unit }}</span>{% endif %}</div>{% endfor %}</div><div class="pb-quantity">{{ booking.total_items_display }} in total{% if booking.quoted_items_total != None %} · <strong>Quoted Rs {{ booking.quoted_items_total|floatformat:2|intcomma }}</strong>{% endif %}</div></div>
+          <div class="pb-cell"><div class="pb-itemline">{% for line in booking.lines.all %}<div>{{ line.product.name }} · <strong>{{ line.quantity }} {{ line.display_unit }}</strong>{% if line.quoted_unit_price != None %} <span class="pb-small">· Rs {{ line.quoted_unit_price|floatformat:2|intcomma }} / {{ line.quoted_rate_unit }}</span>{% endif %}</div>{% endfor %}</div><div class="pb-quantity">{{ booking.total_items_display }} in total{% if booking.quoted_items_total != None %} · <strong>Quoted Rs {{ booking.quoted_items_total|floatformat:2|intcomma }}</strong>{% endif %}</div></div>
           <div class="pb-cell"><div class="pb-date{% if booking.is_overdue %} pb-date-overdue{% elif booking.is_due_today %} pb-date-warning{% endif %}">{% if booking.channel == 'online' and not booking.online_schedule_ready %}Awaiting staff schedule{% else %}{{ booking.expected_date|date:"d M Y"|default:"Not set" }}{% endif %}</div>{% if booking.delivery_window_display %}<div class="pb-small"><i class="fa-regular fa-clock"></i> {{ booking.delivery_window_display }}</div>{% endif %}{% if booking.is_overdue %}<div class="pb-small" style="color:#bd534a">Overdue</div>{% elif booking.is_due_today %}<div class="pb-small" style="color:#a97611">Due today</div>{% endif %}</div>
           <div class="pb-cell"><span class="pb-pill {{ booking.status }}">{% if booking.channel == 'online' and booking.status == 'awaiting_stock' %}Website Request · Awaiting Stock{% else %}{{ booking.get_status_display }}{% endif %}</span></div>
           <div class="pb-cell pb-next"><span>{% if booking.channel == 'online' and not booking.online_schedule_ready and booking.status != 'completed' and booking.status != 'cancelled' %}Call &amp; set schedule{% elif booking.status == 'awaiting_stock' %}Mark stock arrived{% elif booking.status == 'contact_customer' %}Reconfirm customer{% elif booking.status == 'confirmed' %}Create POS invoice{% elif booking.status == 'completed' %}View completion{% else %}View details{% endif %}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></div>
@@ -143,7 +147,7 @@
             <strong>Agreed / quoted item rates</strong>
             <div class="pb-price-list">
             {% for line in booking.lines.all %}
-              <div class="pb-price-line"><span>{{ line.product.name }} · {{ line.quantity }} {{ line.get_unit_display }}</span>
+              <div class="pb-price-line"><span>{{ line.product.name }} · {{ line.quantity }} {{ line.display_unit }}</span>
                 <span>{% if line.quoted_unit_price != None %}Rs {{ line.quoted_unit_price|floatformat:2|intcomma }} / {{ line.quoted_rate_unit }} → <strong>Rs {{ line.quoted_line_total|floatformat:2|intcomma }}</strong>{% else %}Rate not entered{% endif %}</span>
               </div>
             {% endfor %}
@@ -232,8 +236,8 @@
         <div class="pb-field"><label for="pb-time-to">Delivery Window Until (optional)</label><input id="pb-time-to" class="pb-input" type="time" name="delivery_time_to" value="{{ form.delivery_time_to }}"></div>
         <div class="pb-field pb-full"><label for="pb-area">Delivery Area / Address (optional)</label><input id="pb-area" class="pb-input" name="delivery_area" maxlength="180" placeholder="e.g. DHA Phase 6, Lahore" value="{{ form.delivery_area }}"></div>
       </div>
-      <div class="pb-items"><div class="pb-item pb-item-head"><span>Product</span><span>Quantity</span><span>Unit</span><span>Agreed Rate (Rs / unit)</span></div>
-      {% for line in line_rows %}<div class="pb-item pb-entry-line" {% if not forloop.first and not line.product_id and not line.quantity %}hidden{% endif %}><select class="pb-input" name="product_{{ forloop.counter }}"><option value="">{% if forloop.first %}Select product *{% else %}Optional item{% endif %}</option>{% for product in products %}<option value="{{ product.id }}" data-category="{{ product.category }}" {% if line.product_id == product.id %}selected{% endif %}>{{ product.name }}{% if not product.is_active %} (inactive){% endif %}</option>{% endfor %}</select><input class="pb-input" type="number" min="1" max="10000" name="quantity_{{ forloop.counter }}" placeholder="Qty" value="{{ line.quantity }}"><select class="pb-input" name="unit_{{ forloop.counter }}">{% for key,label in units %}<option value="{{ key }}" data-kind="{% if key == 'jar' %}jar{% else %}egg{% endif %}" {% if line.unit == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><input class="pb-input pb-quoted-rate" type="number" min="0" max="99999999.99" step="0.01" name="quoted_unit_price_{{ forloop.counter }}" placeholder="e.g. 1050" value="{{ line.quoted_unit_price }}" aria-label="Agreed rate in rupees for item {{ forloop.counter }} per selected unit"></div>{% endfor %}
+      <div class="pb-items"><div class="pb-item pb-item-head"><span>Product</span><span>Quantity</span><span>Unit</span><span>Agreed Rate (Rs / unit)</span><span>Line Total (Rs)</span></div>
+      {% for line in line_rows %}<div class="pb-item pb-entry-line" {% if not forloop.first and not line.product_id and not line.quantity %}hidden{% endif %}><select class="pb-input" name="product_{{ forloop.counter }}"><option value="">{% if forloop.first %}Select product *{% else %}Optional item{% endif %}</option>{% for product in products %}<option value="{{ product.id }}" data-category="{{ product.category }}" data-pack-noun="{{ product.retail_pack_noun }}" {% if line.product_id == product.id %}selected{% endif %}>{{ product.name }}{% if not product.is_active %} (inactive){% endif %}</option>{% endfor %}</select><input class="pb-input" type="number" min="1" max="10000" name="quantity_{{ forloop.counter }}" placeholder="Qty" value="{{ line.quantity }}"><select class="pb-input" name="unit_{{ forloop.counter }}">{% for key,label in units %}<option value="{{ key }}" data-kind="{% if key == 'jar' %}jar{% else %}egg{% endif %}" {% if line.unit == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><input class="pb-input pb-quoted-rate" type="number" min="0" max="99999999.99" step="0.01" name="quoted_unit_price_{{ forloop.counter }}" placeholder="e.g. 1050" value="{{ line.quoted_unit_price }}" aria-label="Agreed rate in rupees for item {{ forloop.counter }} per selected unit"><output class="pb-line-total" aria-label="Line total for item {{ forloop.counter }}">—</output></div>{% endfor %}
       </div>
       <button type="button" class="pb-add-item" id="pb-add-item">+ Add another product</button>
       <div class="pb-quote-summary" id="pb-quote-preview" aria-live="polite">Enter a rate per selected unit to calculate the quoted items total. Prices are not charged until a POS sale is created.</div>
@@ -264,6 +268,9 @@
     const units = row.querySelector('select[name^="unit_"]');
     if(!product || !units) return;
     const selected = product.options[product.selectedIndex];
+    const noun = selected?.dataset.packNoun || 'pack';
+    const packOption = units.querySelector('option[value="jar"]');
+    if(packOption){const plural=({pouch:'Pouches',box:'Boxes',jar:'Sealed Jars'})[noun] || (noun.charAt(0).toUpperCase()+noun.slice(1)+'s');packOption.textContent=plural;}
     const kind = selected?.dataset.category && selected.dataset.category !== 'egg' ? 'jar' : 'egg';
     Array.from(units.options).forEach(option=>{
       const compatible = option.dataset.kind === kind;
@@ -288,12 +295,16 @@
       const product=row.querySelector('[name^="product_"]')?.value;
       const qtyInput=row.querySelector('[name^="quantity_"]');
       const rateInput=row.querySelector('[name^="quoted_unit_price_"]');
+      const lineTotal=row.querySelector(".pb-line-total");
+      if(lineTotal)lineTotal.textContent="—";
       if(!product || !qtyInput?.value)return;
       any=true;
       if(!rateInput?.value){missing=true;return;}
       const qty=Number(qtyInput.value),rate=Number(rateInput.value);
       if(!Number.isFinite(qty)||!Number.isFinite(rate)||qty<=0||rate<0){missing=true;return;}
-      total+=Math.round(qty*rate*100);
+      const cents=Math.round(qty*rate*100);
+      total+=cents;
+      if(lineTotal)lineTotal.textContent=(cents/100).toLocaleString("en-PK",{minimumFractionDigits:2,maximumFractionDigits:2});
     });
     if(!any)preview.textContent='Add products and enter rates to see the quoted items total.';
     else if(missing)preview.textContent='Some items are missing a rate. The quoted total is not yet finalized.';

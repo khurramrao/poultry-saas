@@ -40,6 +40,9 @@ def _line_label(line):
         "jar": ("jar", "jars"),
     }
     singular, plural = units.get(line.unit, (line.unit, line.unit))
+    if line.unit == "jar":
+        singular = getattr(line.product, "retail_pack_noun", "jar")
+        plural = {"pouch": "pouches", "box": "boxes"}.get(singular, singular + "s")
     product_name = _single_line(getattr(line.product, "name", "Eggs"))
     text = f"- {product_name}: {qty} {singular if qty == 1 else plural}"
     if getattr(line.product, "is_egg", line.unit != "jar"):

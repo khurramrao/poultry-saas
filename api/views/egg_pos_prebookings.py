@@ -92,7 +92,7 @@ def _validate(data):
         if product.is_egg and unit not in EGG_UNITS:
             raise ValueError(f"Item {i}: Eggs must use Eggs, 6-Egg Packs, Dozens or Trays.")
         if not product.is_egg and unit != "jar":
-            raise ValueError(f"Item {i}: Ghee and honey are sold as sealed jars, not eggs or trays.")
+            raise ValueError(f"Item {i}: This product is sold by finished retail pack, not eggs or trays.")
         unit_rate = None
         if rate_raw:
             try:
@@ -365,7 +365,7 @@ def _context(request, edit_id=None):
     source_filter = (request.GET.get('source') or 'all').strip()
     if source_filter not in dict(CHANNELS):
         source_filter = 'all'
-    qs = Booking.objects.prefetch_related("lines__product", "events__actor").select_related("created_by")
+    qs = Booking.objects.prefetch_related("lines__product__retail_packing_recipe__primary_packaging_material", "events__actor").select_related("created_by")
     today = timezone.localdate()
     if source_filter != 'all':
         qs = qs.filter(channel=source_filter)
@@ -395,7 +395,7 @@ def _context(request, edit_id=None):
         edit_booking = get_object_or_404(Booking.objects.prefetch_related("lines"), pk=edit_id)
         if edit_booking.status not in ("awaiting_stock", "contact_customer"):
             edit_booking = None
-    products = list(EggPOSProduct.objects.order_by("name", "id"))
+    products = list(EggPOSProduct.objects.select_related("retail_packing_recipe__primary_packaging_material").order_by("name", "id"))
     if request.method == 'POST' and request.POST.get('action') == 'update' and not edit_booking:
         try:
             edit_booking = get_object_or_404(Booking, pk=int(request.POST.get('booking_id') or 0))

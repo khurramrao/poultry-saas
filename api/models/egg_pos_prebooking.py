@@ -1,5 +1,6 @@
 """Manual retail pre-bookings; no sale, stock or general-ledger postings."""
 import uuid
+from collections import Counter
 from decimal import Decimal
 from django.conf import settings
 from django.db import models
@@ -81,13 +82,17 @@ class EggPOSManualPrebooking(models.Model):
 
     @property
     def total_items_display(self):
-        """Do not count retail jars as eggs or mix unlike units."""
-        eggs, jars = self.total_eggs, self.total_jars
-        sections = []
-        if eggs:
-            sections.append(f"{eggs:,} eggs")
-        if jars:
-            sections.append(f"{jars:,} {'jar' if jars == 1 else 'jars'}")
+        """Display actual physical packaging, while retaining legacy stock units."""
+        lines = list(self.lines.all())
+        eggs = sum(item.eggs_count for item in lines)
+        counts = Counter()
+        for item in lines:
+            if not item.product.is_egg and item.unit == "jar":
+                counts[item.product.retail_pack_noun] += item.quantity
+        sections = [f"{eggs:,} eggs"] if eggs else []
+        for noun, count in sorted(counts.items(), key=lambda pair: (pair[0] != "jar", pair[0])):
+            plural = {"pouch": "pouches", "box": "boxes"}.get(noun, noun + "s")
+            sections.append(f"{count:,} {noun if count == 1 else plural}")
         return " · ".join(sections) or "Check product units"
 
     @property
@@ -143,7 +148,7 @@ class EggPOSManualPrebookingLine(models.Model):
 
     @property
     def jars_count(self):
-        return self.quantity if not self.product.is_egg and self.unit == "jar" else 0
+        return self.quantity if not self.product.is_egg and self.unit == "jar" and self.product.retail_pack_noun == "jar" else 0
 
     @property
     def quoted_line_total(self):
@@ -152,11 +157,22 @@ class EggPOSManualPrebookingLine(models.Model):
         return self.quoted_unit_price * self.quantity
 
     @property
+    def display_unit(self):
+        if not self.product.is_egg and self.unit == "jar":
+            noun = self.product.retail_pack_noun
+            if noun == "jar":
+                return "Sealed Jars"
+            return {"pouch": "Pouches", "box": "Boxes"}.get(noun, noun.capitalize() + "s")
+        return self.get_unit_display()
+
+    @property
     def quoted_rate_unit(self):
+        if not self.product.is_egg and self.unit == "jar":
+            return self.product.retail_pack_noun
         return {"egg": "egg", "pack6": "6-egg pack", "dozen": "dozen", "tray": "tray", "jar": "jar"}.get(self.unit, self.unit)
 
     def __str__(self):
-        return f"{self.product.name}: {self.quantity} {self.get_unit_display()}"
+        return f"{self.product.name}: {self.quantity} {self.display_unit}"
 
 
 class EggPOSManualPrebookingEvent(models.Model):
