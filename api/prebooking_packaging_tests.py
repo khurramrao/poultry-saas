@@ -31,9 +31,14 @@ class PrebookingPackagingTests(TestCase):
         self.assertContains(response,'data-pack-noun="pouch"')
         self.assertContains(response,'Line Total (Rs)')
         message=build_prebooking_whatsapp(booking)['message']
-        self.assertIn('Chilli flakes: 2 pouches',message)
-        self.assertIn('Rs 249.00 per pouch',message)
+        self.assertIn('4. Chilli flakes*\n2 pouches',message)
+        self.assertIn('Rs 249 per pouch',message)
         self.assertIn('90 eggs · 2 jars · 4 pouches',message)
+        for amount in ("5,098", "2,800", "1,050", "498", "698"):
+            self.assertIn(f"*Amount: Rs {amount}*", message)
+        self.assertIn("*Quoted Items Total:* Rs 10,144", message)
+        self.assertContains(response, 'class="pb-saved-line-total"', count=5)
+        self.assertIn("Rs 5,098.00", response.content.decode())
         booking.status='confirmed'; booking.save(update_fields=['status'])
         item=next(x for x in prefill_for_sale(admin,booking.pk,[])['items'] if x['product_id']==line.product_id)
         self.assertEqual((item['unit'],item['eggs'],item['unit_count']),('jar',2,2))

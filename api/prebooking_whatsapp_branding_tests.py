@@ -46,7 +46,7 @@ class PrebookingWhatsAppBrandingTests(TestCase):
         self.assertIn("Muhammad Altaf", message)
         self.assertIn(self.booking.booking_number, message)
         self.assertIn("Organic Egg", message)
-        self.assertIn("Rs 1,050.00", message)
+        self.assertIn("Rs 1,050", message)
         self.assertIn("3:00 PM – 5:00 PM", message)
         self.assertIn("13 Nov 2026", message)
         self.assertIn("Awaiting stock", message)

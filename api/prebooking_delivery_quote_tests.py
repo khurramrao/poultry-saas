@@ -58,7 +58,7 @@ class PrebookingDeliveryQuoteTests(TestCase):
         self.assertContains(screen, "Agreed / quoted item rates")
 
         wa = build_prebooking_whatsapp(book)
-        self.assertIn("Rs 1,050.00", wa["message"])
+        self.assertIn("Rs 1,050", wa["message"])
         self.assertIn("per tray", wa["message"])
         self.assertIn("3:00 PM – 5:00 PM", wa["message"])
         self.assertIn("tentative", wa["message"])
@@ -72,7 +72,7 @@ class PrebookingDeliveryQuoteTests(TestCase):
         self.assertEqual(self.client.post(self.url, payload).status_code, 302)
         book = Booking.objects.get()
         self.assertEqual(book.quoted_items_total, Decimal("1930.00"))
-        self.assertIn("Rs 1,930.00", build_prebooking_whatsapp(book)["message"])
+        self.assertIn("Rs 1,930", build_prebooking_whatsapp(book)["message"])
         Line.objects.filter(booking=book, product=self.white).update(quoted_unit_price=None)
         self.assertIsNone(Booking.objects.get(pk=book.pk).quoted_items_total)
         self.assertIn("Not finalized", build_prebooking_whatsapp(Booking.objects.get(pk=book.pk))["message"])
