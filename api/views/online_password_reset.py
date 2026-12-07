@@ -30,7 +30,7 @@ RESET_MINUTES = 30
 
 def _private(response):
     response['Cache-Control'] = 'private, no-store, max-age=0'
-    response['Referrer-Policy'] = 'no-referrer'
+    response['Referrer-Policy'] = 'same-origin'
     response['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
     return response
 

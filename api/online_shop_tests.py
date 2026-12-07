@@ -3,6 +3,8 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 from django.urls import reverse
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from api.models.egg_pos import EggPOSProduct, EggPOSInventoryLot, EggPOSSupplier, EggPOSSale, EggPOSSalePayment
 from api.models.online_shop import OnlineOffer, OnlineDeliveryZone, OnlineOrder, OnlineRetailAccount
 from api.services.online_shop import checkout_order, action_order, free_available
@@ -172,7 +174,9 @@ class RayNoorStorefrontUITests(TestCase):
     def test_storefront_uses_main_raynoor_logo_and_cart_link(self):
         response = self.client.get(reverse('raynoor_store'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'images/RAYNOOR-2-LOGO.png')
+        self.assertIsNotNone(finders.find('images/RAYNOOR-2-LOGO.png'))
+        logo_url = static('images/RAYNOOR-2-LOGO.png')
+        self.assertContains(response, f'src="{logo_url}"')
         self.assertContains(response, 'RayNoor Organic Farms')
         self.assertContains(response, f'href="{reverse("raynoor_cart")}"')
         self.assertContains(response, 'Shop Fresh &amp; Natural Products')
@@ -181,7 +185,9 @@ class RayNoorStorefrontUITests(TestCase):
         response = self.client.get(reverse('raynoor_cart'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Your cart is empty')
-        self.assertContains(response, 'images/RAYNOOR-2-LOGO.png')
+        self.assertIsNotNone(finders.find('images/RAYNOOR-2-LOGO.png'))
+        logo_url = static('images/RAYNOOR-2-LOGO.png')
+        self.assertContains(response, f'src="{logo_url}"')
         self.assertContains(response, f'href="{reverse("raynoor_store")}"')
 
     def test_public_home_links_to_online_shop(self):

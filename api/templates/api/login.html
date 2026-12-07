@@ -72,7 +72,7 @@
 <body>
 
 <div class="login-box">
-    <h2>RN Organic Farm</h2>
+    <h2>{{ portal_title|default:"Farm System Login" }}</h2><p style="text-align:center">Authorized staff and investors only.</p><p style="text-align:center"><a href="{% url 'raynoor_account' %}">Shopping customer? Open My Account</a></p>
 
     {% if form.errors %}
         <p class="error">Invalid username or password</p>

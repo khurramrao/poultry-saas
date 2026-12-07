@@ -21,6 +21,7 @@
 <a href="{% url 'egg_pos_cash_settlements' %}" class="{% if page == 'egg_pos_cash_settlements' %}active{% endif %}"><i class="fa-solid fa-hand-holding-dollar"></i><span>{% if request.user.is_superuser or request.user.is_staff or request.user.egg_pos_access.can_manage %}Cash Handover{% else %}My Cash{% endif %}</span></a>
 {% if request.user.is_superuser or request.user.is_staff %}
 <div class="sidebar-section-label">Online Shop</div>
+{% if request.user.is_superuser %}<a href="{% url 'raynoor_admin_customer_resets' %}" class="{% if page == 'raynoor_admin_customer_resets' %}active{% endif %}"><i class="fa-solid fa-key"></i><span>Customer Recovery</span></a><a href="{% url 'raynoor_invoice_access_admin' %}" class="{% if page == 'raynoor_invoice_access_admin' %}active{% endif %}"><i class="fa-solid fa-file-invoice"></i><span>Customer Invoice Access</span></a>{% endif %}
 <a href="{% url 'raynoor_admin_orders' %}" class="{% if page == 'raynoor_admin_orders' or page == 'raynoor_admin_order_detail' or page == 'raynoor_admin_order_action' %}active{% endif %}"><i class="fa-solid fa-globe"></i><span>Online Orders</span></a>
 {% if request.user.is_superuser %}<a href="{% url 'raynoor_shop_setup' %}" class="{% if page == 'raynoor_shop_setup' %}active{% endif %}"><i class="fa-solid fa-store"></i><span>Shop Setup</span></a>
 <a href="{% url 'raynoor_promotions' %}" class="{% if page == 'raynoor_promotions' %}active{% endif %}"><i class="fa-solid fa-tags"></i><span>Promotions &amp; Marketing</span></a>

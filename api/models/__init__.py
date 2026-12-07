@@ -73,3 +73,5 @@ from .egg_pos_supplier_returns import EggPOSSupplierReturn, EggPOSSupplierReturn
 from .retail_packaging import (RetailInputMaterial, RetailInputLot, RetailPackingRecipe, RetailPackingRecipeLine, RetailPackingRun, RetailPackingConsumption, RetailStockUsage, RetailStockUsageAllocation)
 
 from .customer_invoice_link import CustomerInvoiceLink
+
+from .online_shop import OnlineSavedAddress, OnlineInvoiceAccess

@@ -176,7 +176,7 @@ path(
 
 ]
 # Public Lahore-only egg store; retail accounts are independent from staff login.
-from api.views import online_shop, online_password_reset, online_promotion_dashboard, website_analytics
+from api.views import online_shop, online_password_reset, online_promotion_dashboard, website_analytics, customer_accounts
 urlpatterns += [
     path('shop/', online_shop.storefront, name='raynoor_store'),
     path('shop/product/<int:offer_id>/', online_shop.product_detail, name='raynoor_product_detail'),
@@ -190,6 +190,16 @@ urlpatterns += [
     path('shop/track/', online_shop.lookup_order_status, name='raynoor_order_lookup'),
     path('shop/order/<str:token>/', online_shop.tracking, name='raynoor_order_tracking'),
     path('shop/order/<str:token>/invoice/', online_shop.order_document, name='raynoor_order_document'),
+    path('shop/google/start/', customer_accounts.google_start, name='raynoor_google_start'),
+    path('shop/google/callback/', customer_accounts.google_callback, name='raynoor_google_callback'),
+    path('shop/google/complete/', customer_accounts.google_complete, name='raynoor_google_complete'),
+    path('shop/my-account/profile/', customer_accounts.account_profile, name='raynoor_profile'),
+    path('shop/verify-email/<str:token>/', customer_accounts.verify_email, name='raynoor_verify_email'),
+    path('shop/email-recovery/', customer_accounts.email_reset_request, name='raynoor_email_forgot'),
+    path('shop/email-reset/<str:token>/', customer_accounts.email_reset, name='raynoor_email_reset'),
+    path('shop/my-account/invoice/<int:sale_id>/', customer_accounts.account_invoice, name='raynoor_account_invoice'),
+    path('shop/my-account/reorder/<int:order_id>/', customer_accounts.reorder, name='raynoor_reorder'),
+    path('egg-pos/customer-invoice-access/', customer_accounts.approve_invoice, name='raynoor_invoice_access_admin'),
     path('shop/sign-in/', online_shop.retail_login, name='raynoor_retail_login'),
     path('shop/forgot-password/', online_password_reset.request_reset, name='raynoor_retail_forgot_password'),
     path('shop/reset-password/<int:reset_id>/<str:token>/', online_password_reset.reset_password, name='raynoor_retail_reset_password'),

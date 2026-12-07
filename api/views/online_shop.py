@@ -38,7 +38,11 @@ def _account(request):
 
 def _context(request):
     cart = request.session.get('raynoor_cart', {})
-    return {'account': _account(request), 'cart_count': sum(int(n) for n in cart.values())}
+    account = _account(request)
+    context = {'account': account, 'cart_count': sum(int(n) for n in cart.values())}
+    if account and request.resolver_match and request.resolver_match.url_name == 'raynoor_checkout':
+        context['saved_addresses'] = account.addresses.filter(zone__is_active=True).select_related('zone')
+    return context
 
 
 def _clean_phone(raw):
@@ -363,7 +367,7 @@ def checkout(request):
                 promo_preview, promo_discount = quote_promotion(promo_code, phone, [(r['offer'].product, r['amount']) for r in rows], subtotal)
                 return render(request, 'api/online_checkout.html', {
                     **_context(request), 'rows':rows, 'subtotal':subtotal, 'zones':zones,
-                    'mixed_prebooking':False, 'promo_preview':promo_preview, 'promo_discount':promo_discount,
+                    'saved_addresses': account.addresses.filter(zone__is_active=True).select_related('zone') if account else [], 'mixed_prebooking':False, 'promo_preview':promo_preview, 'promo_discount':promo_discount,
                 })
             if promo_code and not request.POST.get('quoted_discount'):
                 raise ValueError('Apply your promo code before placing the order.')
@@ -579,12 +583,14 @@ def lookup_order_status(request):
     })
     response['Cache-Control'] = 'private, no-store'
     response['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
-    response['Referrer-Policy'] = 'no-referrer'
+    response['Referrer-Policy'] = 'same-origin'
     return response
 
 
+@never_cache
 @require_http_methods(['GET','POST'])
 def retail_register(request):
+    from api.views.customer_accounts import page, normalize_email
     if _account(request):
         return redirect('raynoor_account')
     if request.method == 'POST':
@@ -593,56 +599,66 @@ def retail_register(request):
             name = (request.POST.get('name') or '').strip()
             phone = _clean_phone(request.POST.get('phone'))
             password = request.POST.get('password') or ''
+            email = normalize_email(request.POST.get('email')) if request.POST.get('email') else ''
             if len(name) < 2 or len(name) > 120:
                 raise ValueError('Enter your name.')
+            if 'confirmation' in request.POST and password != request.POST.get('confirmation'):
+                raise ValueError('Passwords do not match.')
             validate_password(password)
-            account = OnlineRetailAccount.objects.create(
-                name=name, phone=phone, password_hash=make_password(password))
-            _start_retail_session(request, account)
+            account = OnlineRetailAccount.objects.create(name=name, phone=phone, email=email, password_hash=make_password(password))
+            _start_retail_session(request, account, remember=request.POST.get('remember') == '1')
+            messages.success(request, 'Welcome to RayNoor! You can verify your email from My Account.')
             return redirect('raynoor_account')
-        except (ValueError, IntegrityError) as error:
-            messages.error(request, 'Unable to register. Check your details or use sign-in.' if isinstance(error, IntegrityError) else str(error))
-        except Exception as error:
-            from django.core.exceptions import ValidationError
-            if isinstance(error, ValidationError):
-                messages.error(request, ' '.join(error.messages))
-            else:
-                raise
-    return render(request, 'api/online_account_login.html', {**_context(request), 'register':True})
+        except (ValueError, IntegrityError, ValidationError) as error:
+            messages.error(request, 'Unable to register. Check your details or use sign-in.' if isinstance(error, IntegrityError) else (' '.join(error.messages) if isinstance(error, ValidationError) else str(error)))
+    return page(request, 'online_account_login.html', register=True)
 
 
+@never_cache
 @require_http_methods(['GET','POST'])
 def retail_login(request):
+    from api.views.customer_accounts import page, normalize_email
     if _account(request):
         return redirect('raynoor_account')
     if request.method == 'POST':
         try:
             _limit(request, 'login', 12, 3600)
-            phone = _clean_phone(request.POST.get('phone'))
+            identifier = (request.POST.get('identifier') or request.POST.get('phone') or '').strip()
             password = request.POST.get('password') or ''
-            account = OnlineRetailAccount.objects.filter(phone=phone).first()
-            if not account or not check_password(password, account.password_hash):
-                raise ValueError('Incorrect phone or password.')
-            _start_retail_session(request, account)
+            if '@' in identifier:
+                account = OnlineRetailAccount.objects.filter(verified_email=normalize_email(identifier)).first()
+            else:
+                account = OnlineRetailAccount.objects.filter(phone=_clean_phone(identifier)).first()
+            # Perform hashing work for missing identities too.
+            if not account:
+                make_password(password)
+                raise ValueError('Incorrect email, mobile number or password.')
+            if not check_password(password, account.password_hash):
+                raise ValueError('Incorrect email, mobile number or password.')
+            _start_retail_session(request, account, remember=request.POST.get('remember') == '1')
             return redirect('raynoor_account')
-        except ValueError as error:
-            messages.error(request, str(error))
-    return render(request, 'api/online_account_login.html', {**_context(request), 'register':False})
+        except (ValueError, ValidationError) as error:
+            messages.error(request, str(error) if 'Too many attempts' in str(error) else 'Incorrect email, mobile number or password.')
+    return page(request, 'online_account_login.html', register=False)
 
 
 @require_POST
 def retail_logout(request):
-    request.session.pop('raynoor_retail_account', None)
-    request.session.pop('raynoor_retail_auth_stamp', None)
+    for key in ('raynoor_retail_account', 'raynoor_retail_auth_stamp', 'rn_retail_expiry', 'rn_google_pending', 'rn_google_flow', 'raynoor_recent_tracking_tokens'):
+        request.session.pop(key, None)
+    request.session.cycle_key()
     return redirect('raynoor_store')
 
 
+@never_cache
 def account_orders(request):
+    from api.views.customer_accounts import page
     account = _account(request)
     if account is None:
         return redirect('raynoor_retail_login')
-    orders = OnlineOrder.objects.filter(account=account).order_by('-created_at')[:50]
-    return render(request, 'api/online_account_orders.html', {**_context(request), 'orders':orders})
+    orders = OnlineOrder.objects.filter(account=account).select_related('zone', 'pos_sale').order_by('-created_at')[:50]
+    grants = account.invoice_access.filter(sale__is_reversed=False).select_related('sale').exclude(sale__online_order__account__isnull=False, sale__online_order__account__in=OnlineRetailAccount.objects.exclude(pk=account.pk)).order_by('-approved_at')[:50]
+    return page(request, 'online_account_orders.html', orders=orders, grants=grants)
 
 
 def _require_admin(request):

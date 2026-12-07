@@ -38,6 +38,8 @@ urlpatterns = [
     path('investor-participation/', public_pages.investor_participation, name='raynoor_investors_public'),
     path('about-raynoor/', public_pages.about_raynoor, name='raynoor_about_public'),
     path('api/', include('api.urls')),
+    path('staff/login/', FarmLoginView.as_view(extra_context={'portal_title': 'Staff Portal'}), name='raynoor_staff_portal'),
+    path('investor/login/', FarmLoginView.as_view(extra_context={'portal_title': 'Investor Login'}), name='raynoor_investor_portal'),
     path('login/', FarmLoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
 ]

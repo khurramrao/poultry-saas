@@ -16,10 +16,27 @@ class OnlineRetailAccount(models.Model):
     phone = models.CharField(max_length=15, unique=True)
     email = models.EmailField(blank=True)
     password_hash = models.CharField(max_length=255)
+    verified_email = models.EmailField(null=True, blank=True, unique=True)
+    google_subject = models.CharField(max_length=255, null=True, blank=True, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.phone
+
+
+class OnlineSavedAddress(models.Model):
+    account = models.ForeignKey(OnlineRetailAccount, on_delete=models.CASCADE, related_name='addresses')
+    label = models.CharField(max_length=40)
+    address = models.CharField(max_length=500)
+    zone = models.ForeignKey('api.OnlineDeliveryZone', on_delete=models.PROTECT)
+
+
+class OnlineInvoiceAccess(models.Model):
+    # Explicit administrator-approved historical invoice; never match by phone alone.
+    account = models.ForeignKey(OnlineRetailAccount, on_delete=models.CASCADE, related_name='invoice_access')
+    sale = models.OneToOneField('api.EggPOSSale', on_delete=models.CASCADE)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    approved_at = models.DateTimeField(auto_now_add=True)
 
 
 class OnlineOffer(models.Model):

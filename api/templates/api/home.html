@@ -148,7 +148,7 @@
     .site-footer a:hover{color:#fff;text-decoration:underline}
     .footer-bottom{display:flex;justify-content:space-between;gap:15px;margin-top:47px;padding-top:20px;border-top:1px solid #345145;color:#b6cabd;font-size:12px}
     @media(max-width:1150px){.nav-links{gap:15px}.nav-links a{font-size:12px}.brand-name{font-size:19px}.header-actions .button{padding:10px 14px}.hero-layout{gap:40px}}
-    @media(max-width:1020px){.nav-links,.header-actions{display:none}.mobile-nav{display:block}.hero-layout{grid-template-columns:1fr;gap:50px}.hero{padding:65px 0}.hero h1{max-width:800px}.hero-photo>img{height:470px}.category-grid,.reasons{grid-template-columns:repeat(2,minmax(0,1fr))}.story-layout,.tech-panel{gap:34px}}
+    @media(max-width:1280px){.nav-links,.header-actions{display:none}.mobile-nav{display:block}.hero-layout{grid-template-columns:1fr;gap:50px}.hero{padding:65px 0}.hero h1{max-width:800px}.hero-photo>img{height:470px}.category-grid,.reasons{grid-template-columns:repeat(2,minmax(0,1fr))}.story-layout,.tech-panel{gap:34px}}
     @media(max-width:720px){.wrap{width:min(100% - 30px,1210px)}.top-note{font-size:10px}.header-inner{min-height:74px}.brand-logo{width:47px;height:47px}.brand-name{font-size:17px}.brand-tag{font-size:7px}.hero{padding:48px 0 60px}.hero h1{font-size:clamp(40px,10vw,61px)}.hero-lead{font-size:15px}.hero-trust{margin-top:26px}.hero-layout{gap:30px}.hero-photo{padding:9px}.hero-photo>img{height:355px;border-radius:15px}.photo-pill{left:6px;bottom:20px;padding:10px 12px}.photo-pill-icon{width:33px;height:33px}.hero-photo figcaption{right:16px;bottom:16px}.benefit-list{grid-template-columns:1fr;gap:14px;padding:20px 0}.benefit{justify-content:flex-start;border:0;border-bottom:1px solid #edf1e9;padding-bottom:12px}.benefit:last-child{border:0;padding:0}.section{padding:66px 0}.section-top{margin-bottom:29px}.category-grid,.reasons{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.category-image{height:150px}.category-body{padding:16px}.category-body h3{font-size:19px}.category-body p{min-height:70px;font-size:12px}.reason{padding:20px}.reason h3{font-size:15px}.reason p{font-size:12px}.story-layout,.tech-panel{grid-template-columns:1fr;gap:30px}.story-label{font-size:12px}.goat-band{grid-template-columns:1fr;padding:27px}.goat-band .button{justify-self:start}.closing{padding:62px 0}.closing-inner{padding:47px 21px}.footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px}.footer-bottom{flex-direction:column}}
     @media(max-width:450px){.hero-buttons .button{flex:1 1 100%}.hero-photo>img{height:285px}.hero-photo figcaption{display:none}.photo-pill{bottom:12px}.category-grid,.reasons{grid-template-columns:1fr}.category-image{height:205px}.category-body p{min-height:0}.tech-grid{gap:9px}.tech-feature{padding:15px}.footer-grid{grid-template-columns:1fr}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
@@ -164,7 +164,7 @@
     .hero-trust{margin-top:18px;gap:10px 24px}
     .hero-photo{margin:28px 0 0;padding:0;border:0;border-radius:18px;overflow:hidden;box-shadow:none;background:transparent}
     .hero-photo>img{width:100%;height:clamp(290px,39vw,530px);object-fit:cover;object-position:center 48%;border-radius:18px}
-    @media(max-width:1020px){.hero-layout{display:block;padding:28px}.hero h1{max-width:100%}.hero-photo>img{height:clamp(295px,51vw,500px)}}
+    @media(max-width:1280px){.hero-layout{display:block;padding:28px}.hero h1{max-width:100%}.hero-photo>img{height:clamp(295px,51vw,500px)}}
     @media(max-width:720px){.hero{padding:20px 0 42px}.hero-layout{padding:22px 16px 16px;border-radius:18px}.hero h1{font-size:clamp(30px,7vw,45px)}.hero-lead{font-size:15px;margin-bottom:20px}.hero-photo{margin-top:20px;border-radius:12px}.hero-photo>img{height:300px;border-radius:12px}.hero-trust{margin-top:17px}}
     @media(max-width:450px){.hero .eyebrow{font-size:9px}.hero h1{font-size:31px}.hero-photo>img{height:255px}.hero-buttons .button{flex:1 1 100%}}
   </style>
@@ -184,10 +184,10 @@
       <a href="{% url 'raynoor_poultry_public' %}">Our Farm</a>
       <a href="{% url 'raynoor_goats_public' %}">Goats &amp; Qurbani</a>
       <a href="{% url 'raynoor_technology_public' %}">Smart Farming</a>
-      <a href="{% url 'raynoor_about_public' %}">About</a>
+      <a href="{% url 'raynoor_about_public' %}">About</a><a href="{% url 'raynoor_order_lookup' %}">Track Order</a>
     </nav>
     <div class="header-actions">
-      <a class="staff-link" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}">{% if user.is_authenticated %}Dashboard{% else %}Login{% endif %}</a>
+      <a class="staff-link" href="{% url 'raynoor_account' %}">My Account</a><a class="staff-link" href="{% url 'raynoor_cart' %}" aria-label="Shopping cart"><i class="fa-solid fa-cart-shopping"></i> Cart</a>
       <a class="button button-green" href="{% url 'raynoor_store' %}"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i> Shop Products</a>
     </div>
     <details class="mobile-nav">
@@ -200,7 +200,7 @@
         <a href="{% url 'raynoor_technology_public' %}">Smart Farming</a>
         <a href="{% url 'raynoor_about_public' %}">About RayNoor</a>
         <a href="{% url 'raynoor_investors_public' %}">Investor Information</a>
-        <a href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}">{% if user.is_authenticated %}Dashboard{% else %}Login{% endif %}</a>
+        <a href="{% url 'raynoor_account' %}">My Account</a><a href="{% url 'raynoor_cart' %}">Cart</a><a href="{% url 'raynoor_order_lookup' %}">Track Order</a>
       </nav>
     </details>
   </div>
@@ -211,7 +211,7 @@
       <div class="hero-copy">
         <span class="eyebrow"><span class="dot" aria-hidden="true"></span> From our farm &amp; trusted producers</span>
         <h1 id="hero-heading">Nature's Goodness, Delivered to Your Family.</h1>
-        <p class="hero-lead">Farm-fresh eggs, carefully sourced pure desi ghee, natural honey coming soon, and more — bringing quality, freshness and trust to your everyday table.</p>
+        <p class="hero-lead">Farm-fresh eggs, carefully sourced pure desi ghee, natural honey, spices and more — bringing quality, freshness and trust to your everyday table.</p>
         <div class="hero-buttons">
           <a class="button button-green" href="{% url 'raynoor_store' %}"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i> Explore Products</a>
           <a class="button button-outline" href="{% url 'raynoor_farm_original' %}">Discover Our Farm <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
@@ -240,7 +240,7 @@
       <div class="category-grid">
         <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-eggs.webp' %}" alt="Basket of natural brown and cream eggs, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Fresh Eggs</h3><p>Desi, white and premium egg packs for your family.</p><a class="card-link" href="{% url 'raynoor_store' %}">Shop Eggs <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
         <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-ghee.webp' %}" alt="Glass jars of golden ghee, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Pure Desi Ghee</h3><p>Cow and buffalo desi ghee in convenient sealed jars.</p><a class="card-link" href="{% url 'raynoor_store' %}">Shop Desi Ghee <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
-        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-honey.webp' %}" alt="Honey jar with a wooden honey dipper, illustrative" width="780" height="660" loading="lazy" decoding="async"><span class="coming">Coming soon</span></div><div class="category-body"><h3>Natural Honey</h3><p>A future addition to the RayNoor family of essentials.</p><span class="card-link" aria-label="Natural honey is coming soon">Stay Tuned <i class="fa-solid fa-clock" aria-hidden="true"></i></span></div></article>
+        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-honey.webp' %}" alt="Honey jar with a wooden honey dipper, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Natural Honey</h3><p>Discover our Sidr (Beri) honey and other pantry essentials.</p><a class="card-link" href="{% url 'raynoor_store' %}">Shop Honey →</a></div></article>
         <article class="category-card"><div class="category-image"><div class="category-art" role="img" aria-label="Illustration representing future natural oils and spices"><i class="fa-solid fa-seedling" aria-hidden="true"></i></div><span class="coming">In development</span></div><div class="category-body"><h3>More from RayNoor</h3><p>Exploring oils, spices and other natural food staples.</p><a class="card-link" href="{% url 'raynoor_about_public' %}">Our Journey <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
       </div>
       <p class="note">Category photos are illustrative. Current products, pack sizes and availability are shown in the online shop.</p>
@@ -279,9 +279,9 @@
 </main>
 <footer class="site-footer"><div class="wrap"><div class="footer-grid">
   <div class="footer-brand"><a href="{% url 'home' %}" class="footer-logo"><img src="{% static 'images/RAYNOOR-2-LOGO.png' %}" alt="" width="47" height="47"><strong>RayNoor Organic Farms</strong></a><p>Premium everyday food essentials, responsible farming and a vision for better service.</p><p>Serving Lahore through our online store.</p></div>
-  <div><h3>Shop</h3><nav aria-label="Shop links"><a href="{% url 'raynoor_store' %}">All Products</a><a href="#our-products">Fresh Eggs</a><a href="#our-products">Desi Ghee</a><a href="#our-products">Upcoming Products</a><a href="{% url 'raynoor_order_lookup' %}">Track Order</a></nav></div>
+  <div><h3>Shop</h3><nav aria-label="Shop links"><a href="{% url 'raynoor_store' %}">All Products</a><a href="#our-products">Fresh Eggs</a><a href="#our-products">Desi Ghee</a><a href="#our-products">Honey &amp; Spices</a><a href="{% url 'raynoor_order_lookup' %}">Track Order</a></nav></div>
   <div><h3>Our Farm</h3><nav aria-label="Farm links"><a href="{% url 'raynoor_poultry_public' %}">Poultry &amp; Eggs</a><a href="{% url 'raynoor_goats_public' %}">Goats &amp; Qurbani</a><a href="{% url 'raynoor_technology_public' %}">Smart Farming</a><a href="{% url 'raynoor_investors_public' %}">Investor Information</a></nav></div>
-  <div><h3>RayNoor</h3><nav aria-label="Company links"><a href="{% url 'raynoor_about_public' %}">About Us</a><a href="{% url 'raynoor_store' %}">Order Online</a><a href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}">{% if user.is_authenticated %}Staff Dashboard{% else %}Login{% endif %}</a></nav></div>
+  <div><h3>RayNoor</h3><nav aria-label="Company links"><a href="{% url 'raynoor_about_public' %}">About Us</a><a href="{% url 'raynoor_store' %}">Order Online</a><a href="{% url 'raynoor_account' %}">My Account</a><a href="{% url 'raynoor_staff_portal' %}">Staff Portal</a><a href="{% url 'raynoor_investor_portal' %}">Investor Login</a></nav></div>
 </div><div class="footer-bottom"><span>© {% now "Y" %} RayNoor Organic Farms. All rights reserved.</span><span>Farm &amp; food. Thoughtfully connected.</span></div></div></footer>
 {% include 'api/includes/website_analytics_tag.html' %}
 </body>
