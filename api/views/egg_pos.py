@@ -6,12 +6,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import authenticate
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from api.models.egg_pos import (
@@ -1285,6 +1287,18 @@ def add_customer(request):
     })
 
 
+def _return_to_prebooking_register(raw_id):
+    """Keep completed/cancelled records visible after a stale conversion link."""
+    path = reverse("egg_pos_manual_prebookings")
+    try:
+        booking_id = int(raw_id)
+    except (TypeError, ValueError):
+        booking_id = 0
+    if 0 < booking_id <= 9223372036854775807:
+        return redirect(f"{path}?status=all&q=RNPRE-{booking_id:06d}#booking-{booking_id}")
+    return redirect(f"{path}?status=all")
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def new_sale(request):
@@ -1325,7 +1339,11 @@ def new_sale(request):
     prebooking_prefill = None
     if request.method == "GET" and request.GET.get("prebooking"):
         from api.services.egg_pos_prebooking_sale import prefill_for_sale
-        prebooking_prefill = prefill_for_sale(request.user, request.GET["prebooking"], customers_qs)
+        try:
+            prebooking_prefill = prefill_for_sale(request.user, request.GET["prebooking"], customers_qs)
+        except ValidationError as error:
+            messages.warning(request, " ".join(error.messages))
+            return _return_to_prebooking_register(request.GET["prebooking"])
         if prebooking_prefill["customer_id"]:
             selected_customer_id = prebooking_prefill["customer_id"]
 
@@ -1614,9 +1632,13 @@ def new_sale(request):
                     prebooking_prefill = prefill_for_sale(request.user, request.POST["prebooking_id"], customers_qs)
                     if prebooking_prefill["customer_id"]:
                         selected_customer_id = prebooking_prefill["customer_id"]
+                except ValidationError as booking_error:
+                    # Never silently turn a stale booking conversion into a normal sale.
+                    messages.warning(request, " ".join(booking_error.messages))
+                    return _return_to_prebooking_register(request.POST["prebooking_id"])
                 except Exception:
-                    # Primary error message above remains visible; no changes committed.
-                    pass
+                    # Preserve the original error, but do not present an unlinked sale form.
+                    return _return_to_prebooking_register(request.POST["prebooking_id"])
 
     return render(request, "api/egg_pos_sale_new.html", {
         "products": products_qs,
@@ -2055,6 +2077,7 @@ def reverse_pos_sale(request, sale_id):
 
 
 @login_required
+@require_http_methods(["GET", "HEAD", "POST"])
 def sale_invoice(request, sale_id):
     from django.http import FileResponse, HttpResponseForbidden
     from django.utils.cache import add_never_cache_headers
@@ -2066,7 +2089,27 @@ def sale_invoice(request, sale_id):
     sale=get_object_or_404(EggPOSSale.objects.select_related("created_by", "customer", "online_order").prefetch_related("items__product","payments__recorded_by"),pk=sale_id)
     if not can_manage(request.user) and sale.created_by_id != request.user.id:
         return _deny(request,"You can only view invoices for your own sales.")
+    from api.services.customer_invoice_link import enabled, issue, whatsapp_url
+    from api.models.customer_invoice_link import CustomerInvoiceLink
     share = None if sale.is_reversed else invoice_data(sale)
+    if request.method == "POST":
+        action = request.POST.get("customer_link_action")
+        if action == "revoke":
+            CustomerInvoiceLink.objects.filter(sale=sale).delete()
+            messages.success(request, "Customer invoice link revoked.")
+            return redirect("egg_pos_sale_invoice", sale_id=sale.pk)
+        if action != "share" or not enabled() or not share or not share["number"]:
+            return HttpResponseForbidden("Customer invoice sharing is unavailable.")
+        try:
+            public_url, share = issue(sale.pk)
+        except ValueError:
+            return HttpResponseForbidden("Reversed invoices cannot be shared.")
+        response = redirect(whatsapp_url(share, public_url))
+        add_never_cache_headers(response)
+        response["Referrer-Policy"] = "no-referrer"
+        return response
+    if share is not None:
+        share["public_links_enabled"] = enabled()
     if request.GET.get("format") == "pdf":
         if share is None:
             response = HttpResponseForbidden("Reversed invoices cannot be shared.")

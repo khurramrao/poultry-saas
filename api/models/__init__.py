@@ -71,3 +71,5 @@ from .egg_pos_supplier_returns import EggPOSSupplierReturn, EggPOSSupplierReturn
 
 # Packing material inventory, recipes and finished goods.
 from .retail_packaging import (RetailInputMaterial, RetailInputLot, RetailPackingRecipe, RetailPackingRecipeLine, RetailPackingRun, RetailPackingConsumption, RetailStockUsage, RetailStockUsageAllocation)
+
+from .customer_invoice_link import CustomerInvoiceLink

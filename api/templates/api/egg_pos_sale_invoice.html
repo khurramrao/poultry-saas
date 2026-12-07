@@ -683,7 +683,7 @@
     </nav>
     <div class="action-layout">
         {% if invoice_share %}
-            {% include 'api/includes/invoice_sharing.html' with share=invoice_share only %}
+            {% include 'api/includes/invoice_sharing.html' with share=invoice_share %}
         {% else %}
             <div class="action-group"><h3>Documents</h3><div class="action-buttons"><button type="button" class="invoice-action primary" onclick="window.print()">Print Invoice</button></div></div>
         {% endif %}

@@ -6,7 +6,6 @@ may create invoices and it calls complete_with_sale inside its own transaction.
 from collections import OrderedDict
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from api.models.egg_pos_prebooking import (
@@ -31,12 +30,30 @@ def digits(phone):
     return s
 
 
+def _valid_booking_id(raw_id):
+    try:
+        booking_id = int(raw_id)
+    except (TypeError, ValueError):
+        raise ValidationError("Invalid pre-booking reference.")
+    if not 0 < booking_id <= 9223372036854775807:
+        raise ValidationError("Invalid pre-booking reference.")
+    return booking_id
+
+
 def prefill_for_sale(user, raw_id, customers):
     """Safe GET-only prefill, never creates a customer, stock reservation or payment."""
     ensure_prebooking_admin(user)
-    booking = get_object_or_404(
-        Booking.objects.prefetch_related("lines__product"), pk=raw_id, status="confirmed"
-    )
+    booking_id = _valid_booking_id(raw_id)
+    booking = Booking.objects.prefetch_related("lines__product").filter(pk=booking_id).first()
+    if booking is None:
+        raise ValidationError(f"Pre-booking RNPRE-{booking_id:06d} was not found. Refresh the pre-booking register.")
+    if booking.status == "completed" or booking.invoice_reference:
+        reference = f" Linked invoice: {booking.invoice_reference}." if booking.invoice_reference else ""
+        raise ValidationError(f"{booking.booking_number} is already completed or linked to an invoice.{reference} Check the existing invoice before proceeding. No new invoice was created.")
+    if booking.status == "cancelled":
+        raise ValidationError(f"{booking.booking_number} is cancelled. No invoice can be created from this booking.")
+    if booking.status != "confirmed":
+        raise ValidationError(f"{booking.booking_number} is currently {booking.get_status_display()}. Reconfirm the booking with the customer before creating an invoice.")
     grouped = OrderedDict()
     for line in booking.lines.all():
         # This pre-fill uses physical units (eggs for eggs, jars for ghee/honey).
@@ -98,11 +115,10 @@ def prefill_for_sale(user, raw_id, customers):
 def lock_confirmed_for_sale(user, raw_id):
     """Call inside transaction.atomic BEFORE locking stock/creating a sale."""
     ensure_prebooking_admin(user)
-    try:
-        booking_id = int(raw_id)
-    except (TypeError, ValueError):
-        raise ValidationError("Invalid pre-booking reference.")
-    booking = get_object_or_404(Booking.objects.select_for_update(), pk=booking_id)
+    booking_id = _valid_booking_id(raw_id)
+    booking = Booking.objects.select_for_update().filter(pk=booking_id).first()
+    if booking is None:
+        raise ValidationError("This pre-booking no longer exists. Reload the register before trying again.")
     if booking.status != "confirmed" or booking.invoice_reference:
         raise ValidationError(
             "This pre-booking is no longer awaiting an invoice. Reload the register before trying again."

@@ -62,15 +62,20 @@ def invoice_data(sale):
     ref = clean(sale.sale_number) or f'Invoice-{sale.pk}'
     date = sale.sale_date.strftime('%d %b %Y')
     order_ref = clean(online.order_number) if online else ''
-    lines = ['🌿 *RayNoor Organics*', '', f'Dear {name},', 'Thank you for choosing RayNoor. Here are your invoice details.', '', f'*Invoice:* {ref}', f'*Date:* {date}']
+    lines = ['🌿 *RayNoor Organics | Sales Invoice*', '', f'Dear {name},',
+             'Thank you for shopping with RayNoor.', '', f'*Invoice:* {ref}', f'*Date:* {date}']
     if order_ref:
         lines.append(f'*Online order:* {order_ref}')
-    lines.extend(['', '*Order details:*'])
-    lines.extend(f'• {product} — {quantity} — {rate} — {total}' for product, quantity, rate, total in rows)
-    lines.append('')
-    lines.extend(f'*{label}:* {amount}' for label, amount in summary)
-    lines.extend(['', note, '', 'Thank you for trusting RayNoor with your family’s everyday essentials. 💚', 'https://raynoororganics.com'])
-    message = '\n'.join(lines)
+    lines.extend(['', '*Your order*'])
+    lines.extend(f'• {product}\n  {quantity} · {rate} — *{total}*' for product, quantity, rate, total in rows)
+    lines.extend(['', '*Payment summary*'])
+    # Avoid a redundant subtotal when no discount or delivery charge is shown.
+    show_subtotal = bool(sale.discount_amount or (online and online.delivery_fee))
+    lines.extend(f'*{label}:* {amount}' for label, amount in summary
+                 if not (label == 'Discount' and not sale.discount_amount)
+                 and not (label == 'Subtotal' and not show_subtotal))
+    lines.extend(['', ('✅ *Paid in full.*' if note == 'Paid in full.' else note)])
+    message = '\n'.join(lines + ['', 'Thank you for your trust in RayNoor. 💚'])
     chat_url = f'https://wa.me/{number}' if number else ''
     message_url = chat_url + '?' + urlencode({'text': message}, quote_via=quote) if chat_url else ''
     # Avoid browser URL length limits. Full text is always available to copy.

@@ -21,13 +21,14 @@ from django.views.generic import TemplateView
 from django.contrib.auth import views as auth_views
 from api.views.auth import FarmLoginView
 from api.views.home import home
-from api.views import public_pages
+from api.views import public_pages, customer_invoice
 
 from django.conf import settings
 from django.conf.urls.static import static
 
 
 urlpatterns = [
+    path('invoice/view/<str:token>/', customer_invoice.customer_invoice, name='raynoor_customer_invoice'),
     path('admin/', admin.site.urls),
     path('', home, name='home'),
     path('farm/', TemplateView.as_view(template_name='api/farm_original.html'), name='raynoor_farm_original'),
