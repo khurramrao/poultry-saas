@@ -30,7 +30,8 @@ class CustomerInvoiceLinkTests(TestCase):
         self.assertTrue(url.startswith('https://raynoororganics.com/invoice/view/'))
         self.assertNotIn('Discount:', message)
         self.assertNotIn('https://raynoororganics.com\n', message)
-        self.assertIn('View / download your invoice (PDF)', message)
+        self.assertIn('📄 *View your invoice online:*', message)
+        self.assertNotIn('View / download your invoice (PDF)', message)
         self.assertIn('Payment summary', message)
         self.assertNotEqual(CustomerInvoiceLink.objects.get(sale=self.sale).token_digest, url.rstrip('/').split('/')[-1])
         self.client.logout()
@@ -40,6 +41,8 @@ class CustomerInvoiceLinkTests(TestCase):
         first = self.issue()
         response = self.client.get(first)
         self.assertContains(response, 'RNE-LINK-TEST')
+        self.assertTrue(response['Content-Type'].startswith('text/html'))
+        self.assertContains(response, '?format=pdf')
         self.assertNotContains(response, '03001234567')
         self.assertNotContains(response, 'googletagmanager')
         self.assertIn('no-store', response['Cache-Control'])
@@ -87,3 +90,16 @@ class CustomerInvoiceLinkTests(TestCase):
         response = self.client.post(self.invoice_url(), {'customer_link_action': 'share'})
         self.assertEqual(response.status_code, 403)
         self.assertFalse(CustomerInvoiceLink.objects.exists())
+
+    def test_share_button_and_long_message_wording(self):
+        from api.services.customer_invoice_link import whatsapp_url
+        self.client.force_login(self.staff)
+        response = self.client.get(self.invoice_url())
+        self.assertContains(response, 'Share Invoice on WhatsApp')
+        self.assertNotContains(response, 'WhatsApp Invoice + PDF Link')
+        data = {'number': '923001234567', 'chat_url': 'https://wa.me/923001234567',
+                'message': 'Long invoice ' * 1000, 'name': 'Test Customer',
+                'reference': 'RNE-LINK-TEST'}
+        url = 'https://raynoororganics.com/invoice/view/example/'
+        message = parse_qs(urlsplit(whatsapp_url(data, url)).query)['text'][0]
+        self.assertIn('*View your invoice online:*\n' + url, message)

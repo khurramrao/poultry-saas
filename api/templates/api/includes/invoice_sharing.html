@@ -3,9 +3,9 @@
     <h3>Customer sharing</h3>
     <div class="action-buttons">
       {% if share.public_links_enabled and share.number %}
-        <form method="post" style="display:inline-flex" target="_blank" onsubmit="return confirm('Share this invoice with the customer? The private link is valid for 14 days and replaces any previous link.');">{% csrf_token %}<input type="hidden" name="customer_link_action" value="share"><button type="submit" class="invoice-action whatsapp-action">WhatsApp Invoice + PDF Link</button></form>
+        <form method="post" style="display:inline-flex" target="_blank" onsubmit="return confirm('Share this invoice with the customer? The private link is valid for 14 days and replaces any previous link.');">{% csrf_token %}<input type="hidden" name="customer_link_action" value="share"><button type="submit" class="invoice-action whatsapp-action">Share Invoice on WhatsApp</button></form>
       {% elif share.message_url %}
-        <a class="invoice-action whatsapp-action" href="{{ share.message_url }}" target="_blank" rel="noopener noreferrer" title="Review the customer before sending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8c-1.5 0-2.8-.4-4-1L4 20l1.4-4A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.5 3 2 4.5 5 5"/></svg>WhatsApp Invoice</a>
+        <a class="invoice-action whatsapp-action" href="{{ share.message_url }}" target="_blank" rel="noopener noreferrer" title="Review the customer before sending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8c-1.5 0-2.8-.4-4-1L4 20l1.4-4A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.5 3 2 4.5 5 5"/></svg>Share Invoice on WhatsApp</a>
       {% elif share.chat_url %}
         <a class="invoice-action whatsapp-action" href="{{ share.chat_url }}" target="_blank" rel="noopener noreferrer">Open WhatsApp chat</a>
       {% endif %}

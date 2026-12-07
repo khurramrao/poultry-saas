@@ -44,7 +44,7 @@ class InvoiceSharingTests(TestCase):
         self.assertIn('Sidr Honey 250g', share['message'])
         self.client.force_login(self.staff)
         page = self.client.get(self.url())
-        self.assertContains(page, 'WhatsApp Invoice')
+        self.assertContains(page, 'Share Invoice on WhatsApp')
         self.assertContains(page, 'Print Parcel Label')
         self.assertContains(page, 'Download PDF')
         self.assertContains(page, 'https://wa.me/923001234567?')

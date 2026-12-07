@@ -44,9 +44,9 @@ def issue(sale_id):
 def whatsapp_url(data, url):
     if not data['number']:
         return ''
-    msg = data['message'] + '\n\n📄 *View / download your invoice (PDF):*\n' + url
+    msg = data['message'] + '\n\n📄 *View your invoice online:*\n' + url
     result = data['chat_url'] + '?' + urlencode({'text': msg}, quote_via=quote)
     if len(result) > 6000:
-        msg = f"🌿 *RayNoor Organics*\nDear {data['name']},\nYour invoice {data['reference']} is ready.\nView or download: {url}\nThank you for choosing RayNoor."
+        msg = f"🌿 *RayNoor Organics*\nDear {data['name']},\nYour invoice {data['reference']} is ready.\n*View your invoice online:*\n{url}\nThank you for choosing RayNoor."
         result = data['chat_url'] + '?' + urlencode({'text': msg}, quote_via=quote)
     return result
