@@ -40,6 +40,8 @@ def _context(request):
     cart = request.session.get('raynoor_cart', {})
     account = _account(request)
     context = {'account': account, 'cart_count': sum(int(n) for n in cart.values())}
+    if request.resolver_match and request.resolver_match.url_name in {'raynoor_store', 'raynoor_cart', 'raynoor_checkout', 'raynoor_product_detail'}:
+        context['shopping_return'] = request.path
     if account and request.resolver_match and request.resolver_match.url_name == 'raynoor_checkout':
         context['saved_addresses'] = account.addresses.filter(zone__is_active=True).select_related('zone')
     return context
@@ -147,7 +149,7 @@ def online_prebooking(request, offer_id):
     if request.method == 'GET':
         account = _account(request)
         if account:
-            initial.update(customer_name=account.name, customer_phone=account.phone)
+            initial.update(customer_name=account.name, customer_phone=account.phone or '')
         return render(request, 'api/online_prebooking.html', {
             **_context(request), 'offer': offer, 'form': initial, 'error': '',
         })
@@ -322,6 +324,31 @@ def _mixed_booking_token(request):
     return token
 
 
+def _save_checkout_address(request, account, zone, address):
+    if account and request.POST.get('save_address') == '1':
+        if not account.addresses.filter(zone=zone, address=address).exists() and account.addresses.count() < 10:
+            account.addresses.create(zone=zone, address=address, label='Delivery address')
+
+
+def _bind_checkout_phone(account, phone):
+    """Call within the checkout transaction. Contact number is not proof of identity."""
+    if account is None:
+        return None
+    locked = OnlineRetailAccount.objects.select_for_update().get(pk=account.pk)
+    if locked.phone and locked.phone != phone:
+        raise ValueError('Use your account mobile number, or sign out to order as a guest.')
+    if not locked.phone:
+        if OnlineRetailAccount.objects.filter(phone=phone).exclude(pk=locked.pk).exists():
+            raise ValueError('This mobile number cannot be saved to your account. Sign in with your existing account or check out as a guest. No accounts have been merged.')
+        try:
+            with transaction.atomic():
+                locked.phone = phone
+                locked.save(update_fields=['phone'])
+        except IntegrityError:
+            raise ValueError('This mobile number cannot be saved. Sign in with your existing account or check out as a guest.') from None
+    return locked
+
+
 @require_http_methods(['GET','POST'])
 @measure_page("checkout")
 def checkout(request):
@@ -331,23 +358,30 @@ def checkout(request):
         return redirect('raynoor_cart')
     zones = OnlineDeliveryZone.objects.filter(is_active=True)
     account = _account(request)
+    field_errors = {}
+    error_field = None
     promo_preview = None
     promo_discount = Decimal("0.00")
     if request.method == 'POST':
         try:
             _limit(request, 'checkout', 15, 3600)
             name = (request.POST.get('name') or '').strip()
+            error_field = 'phone'
             phone = _clean_phone(request.POST.get('phone'))
+            error_field = None
             address = (request.POST.get('address') or '').strip()
             note = (request.POST.get('note') or '').strip()
             if not (2 <= len(name) <= 120):
+                error_field = 'name'
                 raise ValueError('Enter your full name.')
             if not (10 <= len(address) <= 500):
+                error_field = 'address'
                 raise ValueError('Enter a complete Lahore delivery address.')
             if len(note) > 500:
                 raise ValueError('Order note is too long.')
             if request.POST.get('website'):
                 raise ValueError('Please try again.')
+            error_field = 'zone'
             try:
                 zone_id = int(request.POST.get('zone_id') or '')
             except (TypeError, ValueError):
@@ -355,7 +389,9 @@ def checkout(request):
             zone = zones.filter(pk=zone_id).first()
             if zone is None or not (zone.own_rider_allowed or zone.third_party_allowed):
                 raise ValueError('Select an available Lahore delivery area.')
-            if account and account.phone != phone:
+            error_field = None
+            if account and account.phone and account.phone != phone:
+                error_field = 'phone'
                 raise ValueError('Use your account phone number, or sign out to order as a guest.')
             promo_code = (request.POST.get('promo_code') or '').strip().upper()
             if promo_code and mixed:
@@ -377,6 +413,7 @@ def checkout(request):
                 # quotation values; all prices come from the current DB.
                 token = _mixed_booking_token(request)
                 with transaction.atomic():
+                    checkout_account = _bind_checkout_phone(account, phone)
                     old = EggPOSManualPrebooking.objects.filter(request_token=token).first()
                     if old and old.channel == 'online':
                         booking = old
@@ -417,6 +454,7 @@ def checkout(request):
                             details=('Combined Online Store request: one tentative delivery fee; '
                                      'all items pending reconfirmation; no reserved stock, cash, invoice or sale.'),
                         )
+                    _save_checkout_address(request, checkout_account, zone, address)
                 request.session['raynoor_cart'] = {}
                 request.session.pop('raynoor_combined_cart_token', None)
                 request.session.modified = True
@@ -425,19 +463,24 @@ def checkout(request):
                 # Existing regular checkout and its 20-minute reservation remain unchanged.
                 from api.services.website_analytics import attribution
                 source, campaign = attribution(request)
-                order = checkout_order(request.session.get('raynoor_cart', {}), account=account,
-                    name=name, phone=phone, address=address, zone=zone, note=note,
-                    promo_code=promo_code, expected_discount=request.POST.get("quoted_discount") if promo_code else None,
-                    marketing_source=source, marketing_campaign=campaign)
+                with transaction.atomic():
+                    checkout_account = _bind_checkout_phone(account, phone)
+                    order = checkout_order(request.session.get('raynoor_cart', {}), account=checkout_account,
+                        name=name, phone=phone, address=address, zone=zone, note=note,
+                        promo_code=promo_code, expected_discount=request.POST.get("quoted_discount") if promo_code else None,
+                        marketing_source=source, marketing_campaign=campaign)
+                    _save_checkout_address(request, checkout_account, zone, address)
                 request.session['raynoor_cart'] = {}
                 _remember_guest_order(request, order.token)
                 request.session.modified = True
                 return redirect('raynoor_order_tracking', token=order.token)
         except (ValueError, TypeError, ArithmeticError) as error:
+            if error_field or str(error).startswith('This mobile number cannot be saved'):
+                field_errors[error_field or 'phone'] = str(error)
             messages.error(request, str(error))
     return render(request, 'api/online_checkout.html', {
         **_context(request), 'rows':rows, 'subtotal':subtotal, 'zones':zones,
-        'mixed_prebooking':mixed, 'request_token':str(_mixed_booking_token(request)) if mixed else '',
+        'field_errors':field_errors, 'mixed_prebooking':mixed, 'request_token':str(_mixed_booking_token(request)) if mixed else '',
     })
 
 
@@ -590,9 +633,10 @@ def lookup_order_status(request):
 @never_cache
 @require_http_methods(['GET','POST'])
 def retail_register(request):
-    from api.views.customer_accounts import page, normalize_email
+    from api.views.customer_accounts import page, normalize_email, safe_customer_next
+    next_url = safe_customer_next(request.POST.get('next') if request.method == 'POST' else request.GET.get('next'))
     if _account(request):
-        return redirect('raynoor_account')
+        return redirect(next_url or reverse('raynoor_account'))
     if request.method == 'POST':
         try:
             _limit(request, 'register', 5, 86400)
@@ -608,18 +652,19 @@ def retail_register(request):
             account = OnlineRetailAccount.objects.create(name=name, phone=phone, email=email, password_hash=make_password(password))
             _start_retail_session(request, account, remember=request.POST.get('remember') == '1')
             messages.success(request, 'Welcome to RayNoor! You can verify your email from My Account.')
-            return redirect('raynoor_account')
+            return redirect(next_url or reverse('raynoor_account'))
         except (ValueError, IntegrityError, ValidationError) as error:
             messages.error(request, 'Unable to register. Check your details or use sign-in.' if isinstance(error, IntegrityError) else (' '.join(error.messages) if isinstance(error, ValidationError) else str(error)))
-    return page(request, 'online_account_login.html', register=True)
+    return page(request, 'online_account_login.html', register=True, next_url=next_url)
 
 
 @never_cache
 @require_http_methods(['GET','POST'])
 def retail_login(request):
-    from api.views.customer_accounts import page, normalize_email
+    from api.views.customer_accounts import page, normalize_email, safe_customer_next
+    next_url = safe_customer_next(request.POST.get('next') if request.method == 'POST' else request.GET.get('next'))
     if _account(request):
-        return redirect('raynoor_account')
+        return redirect(next_url or reverse('raynoor_account'))
     if request.method == 'POST':
         try:
             _limit(request, 'login', 12, 3600)
@@ -636,10 +681,10 @@ def retail_login(request):
             if not check_password(password, account.password_hash):
                 raise ValueError('Incorrect email, mobile number or password.')
             _start_retail_session(request, account, remember=request.POST.get('remember') == '1')
-            return redirect('raynoor_account')
+            return redirect(next_url or reverse('raynoor_account'))
         except (ValueError, ValidationError) as error:
             messages.error(request, str(error) if 'Too many attempts' in str(error) else 'Incorrect email, mobile number or password.')
-    return page(request, 'online_account_login.html', register=False)
+    return page(request, 'online_account_login.html', register=False, next_url=next_url)
 
 
 @require_POST

@@ -8,7 +8,7 @@ import re
 import secrets
 import time
 from io import BytesIO
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 
@@ -23,7 +23,7 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, resolve, Resolver404
 from django.utils.crypto import salted_hmac
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
@@ -35,6 +35,22 @@ from api.services.retail_password_security import get_account, start_session
 from api.services.online_shop import free_available
 from api.services.invoice_sharing import invoice_data, render_invoice_pdf
 from api.views.online_shop import _context, _clean_phone, _limit
+
+
+def safe_customer_next(value):
+    """Return only public shopping routes, never an external or private URL."""
+    if not isinstance(value, str) or len(value) > 500 or not value.startswith('/') or value.startswith('//') or '\\' in value or any(ord(c) < 32 for c in value):
+        return ''
+    try:
+        parts = urlsplit(value)
+        if parts.scheme or parts.netloc:
+            return ''
+        match = resolve(parts.path)
+        if match.url_name in {'raynoor_store', 'raynoor_cart', 'raynoor_checkout', 'raynoor_product_detail'}:
+            return reverse(match.url_name, kwargs=match.kwargs)
+    except (Resolver404, ValueError):
+        pass
+    return ''
 
 
 def google_config():
@@ -135,7 +151,7 @@ def google_start(request):
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-    request.session['rn_google_flow'] = {'state': state, 'verifier': verifier, 'time': int(time.time()), 'link_id': account.pk if account else None}
+    request.session['rn_google_flow'] = {'state': state, 'verifier': verifier, 'time': int(time.time()), 'link_id': account.pk if account else None, 'next': safe_customer_next(request.POST.get('next'))}
     request.session.pop('rn_google_pending', None)
     return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
         'client_id': client_id, 'redirect_uri': callback, 'response_type': 'code', 'scope': 'openid email profile',
@@ -157,7 +173,8 @@ def google_identity(code, verifier):
     if not isinstance(sub, str) or not 1 <= len(sub) <= 255 or info.get('email_verified') is not True:
         raise ValueError('Unverified Google identity')
     email = normalize_email(info.get('email'))
-    return {'sub': sub, 'email': email, 'name': str(info.get('name') or 'RayNoor customer')[:120], 'time': int(time.time())}
+    return {'sub': sub, 'email': email, 'name': str(info.get('name') or 'RayNoor customer')[:120],
+            'email_authoritative': email.endswith('@gmail.com') or bool(info.get('hd')), 'time': int(time.time())}
 
 
 @never_cache
@@ -187,12 +204,23 @@ def google_callback(request):
             messages.success(request, 'Google sign-in connected.'); return redirect('raynoor_account')
         if known:
             start_session(request, known, remember=True)
-            return redirect('raynoor_account')
+            return redirect(safe_customer_next(flow.get('next')) or reverse('raynoor_account'))
         if OnlineRetailAccount.objects.filter(verified_email=info['email']).exists():
             messages.info(request, 'Sign in to your existing RayNoor account first, then connect Google from My Account.')
             return redirect('raynoor_retail_login')
-        request.session['rn_google_pending'] = info
-        return redirect('raynoor_google_complete')
+        # A new Google identity gets a shopping account immediately, without a
+        # placeholder phone. Never claim an existing account by matching email.
+        # Google is authoritative for Gmail and hosted Workspace addresses.
+        authoritative = info.get('email_authoritative', info['email'].endswith('@gmail.com'))
+        with transaction.atomic():
+            account = OnlineRetailAccount.objects.create(
+                name=(info['name'].strip() or 'RayNoor customer')[:120], phone=None,
+                email=info['email'], verified_email=info['email'] if authoritative else None,
+                google_subject=info['sub'], password_hash=make_password(None))
+        start_session(request, account, remember=True)
+        messages.success(request, 'Welcome to RayNoor! Add your mobile number when you check out.')
+        target = safe_customer_next(flow.get('next')) or reverse('raynoor_cart' if request.session.get('raynoor_cart') else 'raynoor_store')
+        return redirect(target)
     except (URLError, OSError, ValueError, KeyError, TypeError, ValidationError, IntegrityError):
         messages.error(request, 'Google sign-in could not be completed. Please try again or use your existing account.')
         return redirect('raynoor_retail_login')
@@ -201,30 +229,10 @@ def google_callback(request):
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def google_complete(request):
-    info = request.session.get('rn_google_pending')
-    if not all(google_config()) or not info or time.time() - info['time'] > 600 or get_account(request):
-        request.session.pop('rn_google_pending', None)
-        return redirect('raynoor_account')
-    if request.method == 'POST':
-        try:
-            _limit(request, 'google-complete', 8, 3600)
-            phone = _clean_phone(request.POST.get('phone'))
-            name = (request.POST.get('name') or '').strip()
-            if not 2 <= len(name) <= 120:
-                raise ValueError('Enter your full name.')
-            if OnlineRetailAccount.objects.filter(verified_email=info['email']).exists():
-                raise ValueError('Sign in to your existing account first, then connect Google.')
-            # Do not grant access to any prior account or invoice by matching a phone/email.
-            with transaction.atomic():
-                account = OnlineRetailAccount.objects.create(name=name, phone=phone, email=info['email'],
-                    google_subject=info['sub'], password_hash=make_password(None))
-            request.session.pop('rn_google_pending', None)
-            start_session(request, account, remember=True)
-            messages.success(request, 'Account created. Verify your email in My Account to enable password recovery.')
-            return redirect('raynoor_account')
-        except (ValueError, IntegrityError) as e:
-            messages.error(request, 'If you already have a RayNoor account, sign in with your existing mobile number and connect Google from My Account.' if isinstance(e, IntegrityError) else str(e))
-    return page(request, 'online_google_complete.html', google_profile=info)
+    # Retain old URL for bookmarks/in-flight browser tabs. New Google callbacks
+    # no longer use a completion form; restart old pending flows safely.
+    request.session.pop('rn_google_pending', None)
+    return redirect('raynoor_account' if get_account(request) else 'raynoor_retail_login')
 
 
 @never_cache

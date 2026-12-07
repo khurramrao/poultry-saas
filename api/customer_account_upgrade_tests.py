@@ -6,8 +6,8 @@ from django.contrib.auth.hashers import make_password, check_password
 from django.core.cache import cache
 from django.test import TestCase, Client, override_settings
 from django.urls import reverse
-from api.models.online_shop import OnlineRetailAccount, OnlineSavedAddress, OnlineDeliveryZone, OnlineInvoiceAccess
-from api.models.egg_pos import EggPOSSale
+from api.models.online_shop import OnlineRetailAccount, OnlineSavedAddress, OnlineDeliveryZone, OnlineInvoiceAccess, OnlineOffer, OnlineOrder
+from api.models.egg_pos import EggPOSSale, EggPOSProduct, EggPOSSupplier, EggPOSInventoryLot
 from api.views.customer_accounts import make_token
 
 
@@ -89,19 +89,84 @@ class CustomerAccountUpgradeTests(TestCase):
     @patch('api.views.customer_accounts.google_identity')
     def test_google_state_and_no_phone_takeover(self, identity, config):
         import time
-        identity.return_value={'sub':'new-sub','email':'google@example.com','name':'Google customer','time':int(time.time())}
+        identity.return_value={'sub':'new-sub','email':'google-test@gmail.com','name':'Google customer','time':int(time.time())}
         start=reverse('raynoor_google_start'); callback=reverse('raynoor_google_callback')
         self.client.post(start)
         self.client.get(callback, {'state':'wrong','code':'test'})
         identity.assert_not_called()
-        response=self.client.post(start)
+        product=EggPOSProduct.objects.create(name='Test eggs',sku='ACCT-CHECKOUT',default_sale_price=Decimal('20'))
+        supplier=EggPOSSupplier.objects.create(name='Account test supplier')
+        EggPOSInventoryLot.objects.create(product=product,supplier=supplier,source_type='purchase',lot_code='ACCT-CHECKOUT',quantity_received=100,quantity_remaining=100,unit_cost=Decimal('14'))
+        offer=OnlineOffer.objects.create(product=product,pack_size=12,price_per_pack=Decimal('1000'),is_active=True)
+        self.client.post(reverse('raynoor_cart_update'), {'offer_id':offer.pk,'count':1})
+        checkout=reverse('raynoor_checkout')
+        response=self.client.post(start, {'next':checkout})
         state=parse_qs(urlparse(response.url).query)['state'][0]
-        self.client.get(callback, {'state':state,'code':'test'})
-        result=self.client.post(reverse('raynoor_google_complete'), {'name':'Google customer','phone':self.account.phone})
-        self.assertEqual(result.status_code,200)
-        self.account.refresh_from_db(); self.assertIsNone(self.account.google_subject)
-        self.assertNotIn('raynoor_retail_account', self.client.session)
-        result=self.client.post(reverse('raynoor_google_complete'), {'name':'Google customer','phone':'03001112235'})
+        result=self.client.get(callback, {'state':state,'code':'test'})
+        self.assertRedirects(result,checkout,fetch_redirect_response=False)
+        google=OnlineRetailAccount.objects.get(google_subject='new-sub')
+        self.assertIsNone(google.phone)
+        self.assertEqual(google.verified_email,'google-test@gmail.com')
+        self.assertEqual(self.client.session['raynoor_retail_account'],google.pk)
+        self.assertNotIn('_auth_user_id',self.client.session)
+        self.assertEqual(self.client.session['raynoor_cart'],{str(offer.pk):1})
+        self.assertContains(self.client.get(checkout),'Required for delivery and WhatsApp updates.')
+        form={'name':'Google customer','phone':self.account.phone,'address':'House 10, Test Lahore','zone_id':self.zone.pk,'save_address':'1'}
+        self.assertContains(self.client.post(checkout,form),'This mobile number cannot be saved')
+        google.refresh_from_db(); self.assertIsNone(google.phone)
+        self.assertFalse(OnlineOrder.objects.exists())
+        self.assertFalse(google.addresses.exists())
+        self.account.refresh_from_db();self.assertIsNone(self.account.google_subject)
+        form['phone']=''
+        self.assertContains(self.client.post(checkout,form),'Enter a valid Pakistani mobile number')
+        form['phone']='+923001112235'
+        form['address']='short'
+        self.assertContains(self.client.post(checkout,form),'Enter a complete Lahore delivery address')
+        google.refresh_from_db();self.assertIsNone(google.phone)
+        form['address']='House 10, Test Lahore'
+        # An order-level failure after binding the phone must roll it back.
+        self.zone.minimum_order=Decimal('2000'); self.zone.save(update_fields=['minimum_order'])
+        self.assertContains(self.client.post(checkout,form),'Minimum retail order')
+        google.refresh_from_db();self.assertIsNone(google.phone)
+        self.assertFalse(google.addresses.exists())
+        self.zone.minimum_order=Decimal('1000');self.zone.save(update_fields=['minimum_order'])
+        result=self.client.post(checkout,form)
         self.assertEqual(result.status_code,302)
-        self.assertTrue(OnlineRetailAccount.objects.filter(google_subject='new-sub').exists())
-        self.assertNotIn('_auth_user_id', self.client.session)
+        google.refresh_from_db();self.assertEqual(google.phone,'03001112235')
+        order=OnlineOrder.objects.get();self.assertEqual(order.account_id,google.pk)
+        self.assertEqual(order.customer_phone,google.phone)
+        self.assertEqual(google.addresses.count(),1)
+        self.assertEqual(self.client.get(reverse('raynoor_account_invoice',args=[self.sale.pk])).status_code,404)
+        self.client.post(reverse('raynoor_retail_logout'))
+        response=self.client.post(start, {'next':reverse('raynoor_store')})
+        state=parse_qs(urlparse(response.url).query)['state'][0]
+        self.assertRedirects(self.client.get(callback,{'state':state,'code':'test'}),reverse('raynoor_store'),fetch_redirect_response=False)
+        self.assertEqual(self.client.session['raynoor_retail_account'],google.pk)
+        self.assertEqual(OnlineRetailAccount.objects.filter(google_subject='new-sub').count(),1)
+
+    @patch('api.views.customer_accounts.google_config', return_value=('test-client','test-secret','https://raynoororganics.com/api/shop/google/callback/'))
+    @patch('api.views.customer_accounts.google_identity')
+    def test_multiple_phone_less_google_accounts_and_safe_return(self, identity, config):
+        import time
+        for index in range(2):
+            c=Client()
+            identity.return_value={'sub':f'new-{index}','email':f'new-{index}@gmail.com','name':'Google customer','time':int(time.time())}
+            response=c.post(reverse('raynoor_google_start'), {'next':'//evil.example/path'})
+            state=parse_qs(urlparse(response.url).query)['state'][0]
+            result=c.get(reverse('raynoor_google_callback'),{'state':state,'code':'test'})
+            self.assertRedirects(result,reverse('raynoor_store'),fetch_redirect_response=False)
+            self.assertNotIn('_auth_user_id',c.session)
+        self.assertEqual(OnlineRetailAccount.objects.filter(phone__isnull=True).count(),2)
+
+    @patch('api.views.customer_accounts.google_config', return_value=('test-client','test-secret','https://raynoororganics.com/api/shop/google/callback/'))
+    @patch('api.views.customer_accounts.google_identity')
+    def test_google_does_not_claim_existing_verified_email(self, identity, config):
+        import time
+        self.account.verified_email='existing@gmail.com';self.account.save(update_fields=['verified_email'])
+        identity.return_value={'sub':'unknown-sub','email':'existing@gmail.com','name':'Existing customer','time':int(time.time())}
+        response=self.client.post(reverse('raynoor_google_start'))
+        state=parse_qs(urlparse(response.url).query)['state'][0]
+        result=self.client.get(reverse('raynoor_google_callback'), {'state':state,'code':'test'})
+        self.assertRedirects(result,reverse('raynoor_retail_login'),fetch_redirect_response=False)
+        self.assertNotIn('raynoor_retail_account',self.client.session)
+        self.account.refresh_from_db();self.assertIsNone(self.account.google_subject)

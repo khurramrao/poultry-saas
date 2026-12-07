@@ -13,7 +13,7 @@ def tracking_secret():
 
 class OnlineRetailAccount(models.Model):
     name = models.CharField(max_length=120)
-    phone = models.CharField(max_length=15, unique=True)
+    phone = models.CharField(max_length=15, unique=True, null=True, blank=True)
     email = models.EmailField(blank=True)
     password_hash = models.CharField(max_length=255)
     verified_email = models.EmailField(null=True, blank=True, unique=True)
@@ -21,7 +21,7 @@ class OnlineRetailAccount(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return self.phone
+        return self.phone or self.verified_email or self.email or f"Customer {self.pk}"
 
 
 class OnlineSavedAddress(models.Model):
