@@ -31,6 +31,7 @@ class MetaCatalogueTests(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['id'], 'HONEY-SIDR-250')
         self.assertEqual(rows[0]['price'], '1250.00 PKR')
+        self.assertEqual(rows[0]['custom_label_0'], 'Honey')
         self.assertEqual(rows[0]['description'], 'Premium honey')
         self.assertEqual(rows[0]['availability'], 'in stock')
         self.assertEqual(rows[0]['link'], 'https://raynoororganics.com' + reverse('raynoor_product_detail', args=[self.offer.pk]))
@@ -61,3 +62,15 @@ class MetaCatalogueTests(TestCase):
         self.offer.refresh_from_db()
         self.assertTrue(self.offer.meta_catalogue_enabled)
         self.assertTrue(self.offer.is_active)
+
+    def test_spice_category_label_is_independent_of_title(self):
+        for sku, name in [('CHILLI-TEST', 'Red Chilli Flakes'), ('TURMERIC-TEST', 'Turmeric Powder')]:
+            product = EggPOSProduct.objects.create(name=name, sku=sku, category='spices')
+            OnlineOffer.objects.create(product=product, title=name, pack_size=1,
+                                       price_per_pack=Decimal('249'), is_active=True,
+                                       meta_catalogue_enabled=True, photo_data=b'photo',
+                                       photo_mime='image/jpeg')
+        labels = {row['id']: row['custom_label_0'] for row in self.rows()}
+        self.assertEqual(labels['CHILLI-TEST'], 'Spices')
+        self.assertEqual(labels['TURMERIC-TEST'], 'Spices')
+        self.assertEqual(labels['HONEY-SIDR-250'], 'Honey')

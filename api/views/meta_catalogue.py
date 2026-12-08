@@ -12,11 +12,20 @@ from api.templatetags.product_rich_text import plain_product_description
 
 ORIGIN = 'https://raynoororganics.com'
 FIELDS = ('id', 'title', 'description', 'availability', 'condition', 'price',
-          'link', 'image_link', 'brand', 'sale_price', 'sale_price_effective_date')
+          'link', 'image_link', 'brand', 'sale_price', 'sale_price_effective_date',
+          'custom_label_0')
 
 
 def _text(value, maximum):
     return ' '.join(strip_tags(plain_product_description(value)).split())[:maximum]
+
+
+def _category_label(code):
+    # Use a stable POS category code, not the editable product title.
+    code = (code or '').strip().lower()
+    return {'ghee': 'Ghee', 'honey': 'Honey', 'spices': 'Spices',
+            'butter': 'Butter', 'oils': 'Oils', 'flour': 'Flour'}.get(
+                code, code.replace('_', ' ').replace('-', ' ').title())
 
 
 def _money(value):
@@ -50,7 +59,8 @@ def product_feed(request):
                 'availability': 'in stock' if row['stock_packs'] else 'out of stock',
                 'condition': 'new', 'price': _money(offer.price_per_pack),
                 'link': ORIGIN + reverse('raynoor_product_detail', args=[offer.pk]),
-                'image_link': image, 'brand': 'RayNoor Organics'}
+                'image_link': image, 'brand': 'RayNoor Organics',
+                'custom_label_0': _category_label(offer.product.category)}
         flash = row['flash']
         if flash:
             campaign = flash['campaign']
