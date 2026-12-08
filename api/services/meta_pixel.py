@@ -19,6 +19,6 @@ def order_payload(order):
               'item_price': float(line.pack_price)}
              for line in order.items.select_related('product')]
     return {'event_id': 'rn-' + uuid.uuid4().hex,
-            'params': {'currency': 'PKR', 'value': float(order.total),
+            'params': {'currency': 'PKR', 'value': float(order.subtotal - order.promo_discount),
                        'content_type': 'product', 'content_ids': list(dict.fromkeys(i['id'] for i in items)),
                        'contents': items, 'num_items': sum(i['quantity'] for i in items)}}

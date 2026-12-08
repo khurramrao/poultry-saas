@@ -25,4 +25,5 @@ x=run({consent:'yes',url:'https://raynoororganics.com/api/shop/product/1/',view:
 x=run({consent:'yes',url:'https://raynoororganics.com/api/shop/order-confirmed/',purchase:{event_id:'rn-test',params:{currency:'PKR',value:1100}}});assert(x.events().some(a=>a[1]==='Purchase'&&a[3].eventID==='rn-test'));
 x=run();x.els['rn-cookie-reject'].onclick();assert.equal(x.added.length,0);assert.equal(x.cookies.get('rn_analytics_consent'),'no');assert.equal(x.cookies.get('rn_marketing_consent'),'no');
 x=run();x.els['rn-cookie-customize'].onclick();x.els['rn-cookie-analytics'].checked=true;x.els['rn-cookie-save'].onclick();assert.equal(x.added.length,0);assert.equal(x.cookies.get('rn_analytics_consent'),'yes');assert.equal(x.cookies.get('rn_marketing_consent'),'no');
+x=run({consent:'yes'});assert.equal(x.els['rn-cookie-banner'].hidden,false);x.els['rn-cookie-accept'].onclick();assert.equal(x.cookies.get('rn_meta_server_consent'),'yes');x.els['rn-cookie-reject'].onclick();assert.equal(x.cookies.get('rn_meta_server_consent'),'no');
 console.log('Combined consent and Meta Pixel JS smoke checks passed');

@@ -58,7 +58,7 @@ class MetaPixelTests(TestCase):
         receipt=reverse('raynoor_meta_receipt')
         self.assertRedirects(response,receipt,fetch_redirect_response=False)
         page=self.client.get(receipt)
-        self.assertContains(page,'"value": 1100.0')
+        self.assertContains(page,'"value": 1000.0')
         self.assertContains(page,'META-EGGS')
         for private in (order.token,order.customer_name,order.customer_phone,order.address):
             self.assertNotContains(page,private)

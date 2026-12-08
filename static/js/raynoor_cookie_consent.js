@@ -12,7 +12,7 @@
   function save(a,m){
     const revokeA=get('rn_analytics_consent')==='yes'&&!a, revokeM=hasMarketing&&get('rn_marketing_consent')==='yes'&&!m;
     set('rn_analytics_consent',a?'yes':'no',15552000);
-    if(hasMarketing)set('rn_marketing_consent',m?'yes':'no',15552000);
+    if(hasMarketing){set('rn_marketing_consent',m?'yes':'no',15552000);set('rn_meta_server_consent',m?'yes':'no',15552000);}
     if(!a){window['ga-disable-G-X0Z6Q37YN1']=true;for(const k of ['rn_utm_source','rn_utm_campaign',...document.cookie.split(';').map(c=>c.split('=')[0].trim()).filter(k=>k==='_ga'||k.startsWith('_ga_'))])clear(k);}
     if(hasMarketing&&!m)for(const k of ['_fbp','_fbc'])clear(k);
     box.hidden=true;options.hidden=true;customize.setAttribute('aria-expanded','false');
@@ -25,5 +25,5 @@
   byId('rn-cookie-reject').onclick=()=>save(false,false);
   byId('rn-cookie-save').onclick=()=>save(analytics.checked,Boolean(marketing?.checked));
   const known=v=>v==='yes'||v==='no';
-  if(!known(get('rn_analytics_consent'))||(hasMarketing&&!known(get('rn_marketing_consent'))))show();
+  if(!known(get('rn_analytics_consent'))||(hasMarketing&&(!known(get('rn_marketing_consent'))||(get('rn_marketing_consent')==='yes'&&get('rn_meta_server_consent')!=='yes'))))show();
 })();

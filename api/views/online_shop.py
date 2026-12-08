@@ -27,7 +27,7 @@ from api.models.egg_pos_prebooking import (
 from api.services.online_shop import checkout_order, action_order, free_available, cash
 from api.services.online_combined_cart import inspect_cart
 from api.services.aggregate_traffic import measure_page, count_event
-from api.services import meta_pixel
+from api.services import meta_pixel, meta_capi
 from api.services.flash_sales import catalogue, cart_preview
 
 
@@ -488,11 +488,14 @@ def checkout(request):
                         expected_flash_code=request.POST.get('quoted_flash_code') if not promo_code else None,
                         marketing_source=source, marketing_campaign=campaign)
                     _save_checkout_address(request, checkout_account, zone, address)
+                    purchase = meta_pixel.order_payload(order) if meta_pixel.allowed(request) else None
+                    if purchase:
+                        meta_capi.enqueue_purchase(request, order, purchase)
                 request.session['raynoor_cart'] = {}
                 _remember_guest_order(request, order.token)
                 request.session.modified = True
-                if meta_pixel.allowed(request):
-                    request.session['rn_meta_receipt'] = {'token': order.token, 'payload': meta_pixel.order_payload(order)}
+                if purchase:
+                    request.session['rn_meta_receipt'] = {'token': order.token, 'payload': purchase}
                     return redirect('raynoor_meta_receipt')
                 return redirect('raynoor_order_tracking', token=order.token)
         except (ValueError, TypeError, ArithmeticError) as error:

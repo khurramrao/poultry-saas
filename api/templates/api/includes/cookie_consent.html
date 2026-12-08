@@ -9,13 +9,13 @@
 </style>
 <section id="rn-cookie-banner" hidden aria-labelledby="rn-cookie-title" data-marketing="{% if consent_pixel_id %}1{% else %}0{% endif %}">
   <div class="rncookie-main">
-    <div class="rncookie-copy"><div class="rncookie-brand">RayNoor Organics · Privacy</div><h2 id="rn-cookie-title">Your privacy matters</h2><p>We use essential cookies to run our shop. With your permission, optional cookies help us understand website activity{% if consent_pixel_id %} and measure our advertising{% endif %}. You can shop without accepting optional cookies.</p></div>
+    <div class="rncookie-copy"><div class="rncookie-brand">RayNoor Organics · Privacy</div><h2 id="rn-cookie-title">Your privacy matters</h2><p>We use essential cookies to run our shop. With your permission, optional cookies help us understand website activity{% if consent_pixel_id %} and measure our advertising, including sharing shopping events from our website server with Meta{% endif %}. You can shop without accepting optional cookies.</p></div>
     <div class="rncookie-actions"><button type="button" id="rn-cookie-accept">Accept all cookies</button><button type="button" id="rn-cookie-reject">Reject optional</button><button type="button" id="rn-cookie-customize" aria-expanded="false" aria-controls="rn-cookie-options">Preferences</button></div>
   </div>
   <div id="rn-cookie-options" hidden>
     <label><input type="checkbox" checked disabled><span><strong>Essential cookies</strong><small>Required for the shopping cart, security and checkout.</small></span></label>
     <label><input type="checkbox" id="rn-cookie-analytics"><span><strong>Analytics cookies</strong><small>Google Analytics helps us understand website usage.</small></span></label>
-    {% if consent_pixel_id %}<label><input type="checkbox" id="rn-cookie-marketing"><span><strong>Marketing cookies</strong><small>Meta (Facebook and Instagram) receives browser and shopping event information to measure advertising.</small></span></label>{% endif %}
+    {% if consent_pixel_id %}<label><input type="checkbox" id="rn-cookie-marketing"><span><strong>Marketing cookies</strong><small>Meta (Facebook and Instagram) receives browser identifiers and shopping events, including order values sent by our server, to measure advertising.</small></span></label>{% endif %}
     <button type="button" id="rn-cookie-save">Save preferences</button>
   </div>
 </section>

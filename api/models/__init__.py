@@ -75,3 +75,5 @@ from .retail_packaging import (RetailInputMaterial, RetailInputLot, RetailPackin
 from .customer_invoice_link import CustomerInvoiceLink
 
 from .online_shop import OnlineSavedAddress, OnlineInvoiceAccess
+
+from .meta_conversion import MetaPurchaseEvent
