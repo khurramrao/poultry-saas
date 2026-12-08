@@ -8,7 +8,7 @@ class OnlineOfferAdmin(admin.ModelAdmin):
     list_display = ('product', 'pack_size', 'price_per_pack', 'is_active')
     list_editable = ('price_per_pack', 'is_active')
     list_filter = ('is_active',)
-    list_display = ('product', 'pack_size', 'price_per_pack', 'has_photo', 'is_active')
+    list_display = ('product', 'pack_size', 'price_per_pack', 'has_photo', 'is_active', 'meta_catalogue_enabled')
 
 @admin.register(OnlineDeliveryZone)
 class OnlineDeliveryZoneAdmin(admin.ModelAdmin):

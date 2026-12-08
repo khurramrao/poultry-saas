@@ -863,6 +863,7 @@ def shop_setup(request):
         'sort_order': field_value('offer', 'sort_order', '0'),
         'is_active': checkbox_value('offer', 'is_active'),
         'prebooking_enabled': checkbox_value('offer', 'prebooking_enabled'),
+        'meta_catalogue_enabled': checkbox_value('offer', 'meta_catalogue_enabled'),
     }
     zone_values = {
         'name': field_value('zone', 'name'),

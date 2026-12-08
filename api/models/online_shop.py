@@ -45,6 +45,7 @@ class OnlineOffer(models.Model):
     price_per_pack = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
     title = models.CharField(max_length=160, blank=True)
     is_active = models.BooleanField(default=False)
+    meta_catalogue_enabled = models.BooleanField(default=False, help_text='Include this eligible non-egg listing in the public Meta product feed.')
     prebooking_enabled = models.BooleanField(
         default=False,
         help_text='Allow a customer to request this pack when fewer than one full pack is available.',

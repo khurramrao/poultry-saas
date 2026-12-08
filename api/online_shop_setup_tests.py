@@ -39,7 +39,7 @@ class OwnerShopSetupTests(TestCase):
         url = reverse('raynoor_shop_setup')
         page = self.client.get(url)
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, 'Create an egg pack')
+        self.assertContains(page, 'Create online product')
         response = self.client.post(url, {'kind': 'offer', 'product':str(self.product.pk), 'pack_size':'12',
             'title': 'White Eggs · Dozen', 'price_per_pack':'300', 'sort_order':'1', 'is_active':'on'})
         self.assertEqual(response.status_code, 302)
@@ -60,7 +60,7 @@ class OwnerShopSetupTests(TestCase):
         url = reverse('raynoor_shop_setup')
         response = self.client.get(f'{url}?offer={offer.pk}')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Edit egg pack')
+        self.assertContains(response, 'Edit online product')
         response = self.client.post(url, {'kind':'offer','object_id':str(offer.pk),
             'product':str(self.product.pk),'pack_size':'12', 'price_per_pack':'250','sort_order':'0'})
         self.assertEqual(response.status_code, 302)
