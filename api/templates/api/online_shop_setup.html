@@ -16,6 +16,22 @@
   {% if request.user.is_superuser %}<a href="{% url 'raynoor_promotions' %}">Promotions &amp; Coupons</a> · <a href="{% url 'raynoor_analytics' %}">Website Analytics</a>{% endif %}
   <a href="{% url 'raynoor_store' %}" target="_blank" rel="noopener">Preview Customer Store ↗</a>
 </section>
+<section class="setup-card" aria-labelledby="meta-feed-heading" style="margin-bottom:16px">
+  <h3 id="meta-feed-heading">Meta catalogue feed</h3>
+  <p>Use this permanent URL in Meta Commerce Manager with a scheduled data feed. Published, eligible products with the Meta catalogue checkbox enabled and a main photo are included automatically. No manual CSV upload is needed after setup.</p>
+  <div class="setup-form">
+    <div class="setup-field" style="margin-bottom:10px">
+      <label for="meta-catalogue-feed-url">Product feed URL</label>
+      <input id="meta-catalogue-feed-url" type="url" readonly spellcheck="false" value="https://raynoororganics.com{% url 'raynoor_meta_catalogue' %}">
+    </div>
+  </div>
+  <div class="setup-actions">
+    <button type="button" class="setup-primary" id="meta-catalogue-copy">Copy feed URL</button>
+    <a class="setup-secondary" href="{% url 'raynoor_meta_catalogue' %}" download="raynoor-meta-catalogue.csv">Download CSV</a>
+    <a class="setup-secondary" href="https://business.facebook.com/commerce/" target="_blank" rel="noopener noreferrer">Open Commerce Manager ↗</a>
+  </div>
+  <div id="meta-catalogue-copy-status" class="setup-help" role="status" aria-live="polite"></div>
+</section>
 <div class="setup-metrics" aria-label="Online shop setup status">
   <div class="setup-metric"><strong>{{ product_count }}</strong><span>Active Retail POS products</span></div>
   <div class="setup-metric"><strong>{{ active_offer_count }}</strong><span>Published offers</span></div>
@@ -219,6 +235,24 @@
     const field=document.getElementById(counter.dataset.for);if(!field)return;
     function show(){counter.textContent=field.value.length+' / '+field.maxLength+' characters';}
     field.addEventListener('input',show);show();
+  });
+})();
+</script>
+<script>
+(function(){
+  const field=document.getElementById('meta-catalogue-feed-url');
+  const button=document.getElementById('meta-catalogue-copy');
+  const status=document.getElementById('meta-catalogue-copy-status');
+  if(!field||!button||!status)return;
+  button.addEventListener('click',async function(){
+    try {
+      if(!navigator.clipboard)throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(field.value);
+      status.textContent='Feed URL copied.';
+    } catch(error) {
+      field.focus();field.select();
+      status.textContent='URL selected. Press Ctrl+C (or Command+C) to copy.';
+    }
   });
 })();
 </script>
