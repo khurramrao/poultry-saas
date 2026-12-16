@@ -67,7 +67,7 @@
     <div class="rp-separator"><h3 style="font-size:14px">Product packaging and contents</h3>
       <div class="rn-tools"><input type="search" id="rn-recipe-search" placeholder="Search product, SKU or ingredient" aria-label="Search recipes"><select id="rn-recipe-category" aria-label="Recipe category"><option value="">All categories</option>{% for category in recipe_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></div>
       <p class="rp-small">Capacity uses all usable recipe components today; excludes extra wastage. Shared ingredients are not reserved across recipes.</p>
-      {% for r in recipes %}<details class="rn-recipe" data-rn-recipe data-category="{{ r.category_name }}" data-search="{{ r.product.name }} {{ r.product.sku }} {% for x in r.lines.all %}{{ x.material.name }} {{ x.material.code }} {% endfor %}"><summary>{{ r.product.name }} <span>{{ r.category_name }} · {{ r.lines.all|length }} components · {% if r.configured %}Can produce {{ r.capacity }} units{% else %}Recipe incomplete or inactive{% endif %}</span></summary><p class="rp-small">{{ r.product.sku }} · Packaging changes: <a href="{% url 'egg_pos_products' %}">Product Master</a></p>
+      {% for r in recipes %}<details class="rn-recipe" data-rn-recipe data-category="{{ r.category_name }}" data-search="{{ r.product.name }} {{ r.product.sku }} {% for x in r.lines.all %}{{ x.material.name }} {{ x.material.code }} {% endfor %}"><summary>{{ r.product.name }} <span>{{ r.category_name }} · {{ r.lines.all|length }} components · {% if r.configured %}Can produce {{ r.capacity }} units{% if r.can_produce_unpacked %} · Unpacked (confirmation required){% endif %}{% else %}Recipe incomplete or inactive{% endif %}</span></summary><p class="rp-small">{{ r.product.sku }} · Packaging changes: <a href="{% url 'egg_pos_products' %}">Product Master</a></p>
       {% for x in r.lines.all %}<div class="rp-inline rp-line"><span>{{ x.material.name }}: <b>{{ x.qty_per_unit|floatformat:'-3' }}</b> {{ x.material.unit }} / unit</span>{% if x.material_id == r.primary_packaging_material_id or x.material_id == r.primary_label_material_id %}<span class="rp-small">Managed in Product Master</span>{% else %}<details class="rn-settings"><summary>Remove ingredient</summary><form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="recipe_remove"><input type="hidden" name="line_id" value="{{ x.pk }}"><input type="password" name="admin_password" autocomplete="new-password" placeholder="Admin password" required><button type="submit">Remove</button></form></details>{% endif %}</div>{% endfor %}</details>
       {% empty %}<p class="rp-small">No recipes yet.</p>{% endfor %}
       <div class="rp-pager"><span id="rn-recipe-count" aria-live="polite"></span><div><button type="button" id="rn-recipe-prev">Previous</button> <button type="button" id="rn-recipe-next">Next</button></div></div>
@@ -75,7 +75,13 @@
   </section>
   <section class="rp-card" data-rn-panel="production"><h3>4. Record finished packing</h3><p class="tip">On physical packing, FIFO consumes materials and bulk contents and creates a new sellable POS lot with their combined cost. This is <b>not</b> a sales invoice.</p>
     <form method="post" class="rp-form">{% csrf_token %}<input type="hidden" name="action" value="packing"><input type="hidden" name="token" value="{{ packing_token }}">
-      <div class="rp-field full"><label>Recipe / Finished SKU</label><select name="product_id" id="rn-packing-product" required><option value="">Select recipe</option>{% for r in recipes %}<option value="{{ r.product_id }}">{{ r.product.name }} · {{ r.product.sku }}</option>{% endfor %}</select></div>
+      <div class="rp-field full"><label>Recipe / Finished SKU</label><select name="product_id" id="rn-packing-product" required><option value="">Select recipe</option>{% for r in recipes %}<option value="{{ r.product_id }}" data-unpacked="{% if r.configured and r.can_produce_unpacked %}1{% else %}0{% endif %}">{{ r.product.name }} · {{ r.product.sku }}{% if r.configured and r.can_produce_unpacked %} · Unpacked{% endif %}</option>{% endfor %}</select></div>
+      <div class="rp-field full" id="rn-unpacked-confirm" hidden style="display:none">
+        <div class="rp-note" style="margin:0">
+          <label style="display:flex;align-items:center;gap:9px;text-transform:none;font-size:13px;color:#215d42"><input type="checkbox" id="rn-allow-unpacked" name="allow_unpacked" value="1" disabled style="width:auto;min-width:16px;flex:none">Produce without packaging or label</label>
+          <p style="margin:6px 0 0">Confirm only if no container or label was physically used. The ingredients will be deducted and their FIFO cost transferred into finished stock. Do not use this for products that require packaging.</p>
+        </div>
+      </div>
       <div class="rp-field"><label>Number of Finished Units</label><input type="number" name="quantity" min="1" step="1" required placeholder="30"></div>
       <div class="rp-field"><label>Actual Packing Date</label><input name="packed_date" type="date" value="{{ today|date:'Y-m-d' }}" required></div>
       <div class="rp-field full"><label>Finished Product Expiry (optional — use approved shelf life)</label><input type="date" name="finished_expiry_date"></div>
@@ -88,12 +94,12 @@
           {% endif %}{% endfor %}
         </div>{% endfor %}
       </div>
-      <script>(function(){const picker=document.getElementById('rn-packing-product');function sync(){document.querySelectorAll('[data-loss-product]').forEach(function(group){const active=group.dataset.lossProduct===picker.value;group.hidden=!active;group.querySelectorAll('input').forEach(function(input){input.disabled=!active;});});}picker.addEventListener('change',sync);sync();})();</script>
+      <script>(function(){const picker=document.getElementById('rn-packing-product');function sync(){const box=document.getElementById('rn-unpacked-confirm'),check=document.getElementById('rn-allow-unpacked');const active=picker.selectedOptions[0]?.dataset.unpacked==='1';box.hidden=!active;box.style.display=active?'':'none';check.disabled=!active;check.required=active;check.checked=false;document.querySelectorAll('[data-loss-product]').forEach(function(group){const active=group.dataset.lossProduct===picker.value;group.hidden=!active;group.querySelectorAll('input').forEach(function(input){input.disabled=!active;});});}picker.addEventListener('change',sync);sync();})();</script>
       <div class="rp-field full"><label>Production Note / Batch Ref</label><input name="notes" maxlength="500" placeholder="Batch HNY-001, operator, food safety check"></div>
       <div class="rp-field full"><label>Admin Password</label><input type="password" name="admin_password" required autocomplete="new-password"></div>
       <div class="rp-field full"><button class="rp-btn">Pack &amp; Post Finished Stock</button></div>
     </form>
-    <p class="rp-note" style="margin-top:16px"><b>Safety:</b> Packing is blocked when any material or ingredient is short, expired or absent from the recipe. Packaging-only recipes cannot create phantom filled jars. Current version does not include reversing posted packing batches.</p>
+    <p class="rp-note" style="margin-top:16px"><b>Safety:</b> Production is blocked when a recipe ingredient or assigned material is short, expired or missing. Ingredient-only production requires explicit confirmation. Packaging-only recipes cannot create phantom filled jars. Current version does not include reversing posted packing batches.</p>
   </section>
 <section class="rp-card" id="rp-material-browser" data-rn-panel="materials">
   <div class="rp-browser-head">

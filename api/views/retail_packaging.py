@@ -161,6 +161,7 @@ def packing_dashboard(request):
                     packed_date=request.POST.get('packed_date'),
                     token=request.POST.get('token'), user=request.user,
                     notes=(request.POST.get('notes') or '').strip(), finished_expiry_date=expiry or None,
+                    allow_unpacked=request.POST.get('allow_unpacked') == '1',
                     normal_losses={k.removeprefix('loss_'): v for k, v in request.POST.items()
                                    if k.startswith('loss_') and v.strip()},
                 )
@@ -188,9 +189,11 @@ def packing_dashboard(request):
     for recipe in recipes:
         lines = list(recipe.lines.all())
         recipe.category_name = category_names.get(recipe.product.category, recipe.product.category)
+        recipe.has_packaging = any(x.material.kind == RetailInputMaterial.PACKAGING for x in lines)
+        recipe.can_produce_unpacked = not recipe.has_packaging and not recipe.primary_packaging_material_id and not recipe.primary_label_material_id
         recipe.configured = bool(recipe.is_active and recipe.product.is_active and recipe.product.category != 'egg'
                                  and any(x.material.kind == RetailInputMaterial.INGREDIENT for x in lines)
-                                 and any(x.material.kind == RetailInputMaterial.PACKAGING for x in lines)
+                                 and (recipe.has_packaging or recipe.can_produce_unpacked)
                                  and all(x.qty_per_unit > 0 and x.material.is_active for x in lines))
         recipe.capacity = int(min(usable.get(x.material_id, Decimal('0')) // x.qty_per_unit for x in lines)) if recipe.configured else 0
     # Current physical inventory for a client-side estimate; the posting service

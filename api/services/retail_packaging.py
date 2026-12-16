@@ -253,7 +253,7 @@ def remove_recipe_line(*, line_id):
 
 
 @transaction.atomic
-def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes='', finished_expiry_date=None, normal_losses=None):
+def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes='', finished_expiry_date=None, normal_losses=None, allow_unpacked=False):
     """Single atomic FIFO conversion. No separate stock sale, cash movement or COGS."""
     token = UUID(str(token))
     previous = RetailPackingRun.objects.filter(token=token).first()
@@ -276,8 +276,14 @@ def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes
         raise ValueError('Save the product packaging recipe before packing.')
     if not any(r.material.kind == RetailInputMaterial.INGREDIENT for r in component_lines):
         raise ValueError('Add bulk product contents to the recipe. Packaging alone cannot create finished stock.')
-    if not any(r.material.kind == RetailInputMaterial.PACKAGING for r in component_lines):
-        raise ValueError('Add at least one packaging material to the recipe.')
+    has_packaging = any(r.material.kind == RetailInputMaterial.PACKAGING for r in component_lines)
+    if not has_packaging:
+        if allow_unpacked is not True:
+            raise ValueError('Add at least one packaging material to the recipe, or confirm Produce without packaging or label.')
+        if recipe.primary_packaging_material_id or recipe.primary_label_material_id:
+            raise ValueError('Assigned packaging or label is missing from the recipe. Correct Product Master before posting.')
+    elif allow_unpacked:
+        raise ValueError('This recipe includes packaging. It must be consumed; do not select unpackaged production.')
 
     # Losses are additional measured quantities for the whole run, never per unit.
     losses = normal_losses or {}
