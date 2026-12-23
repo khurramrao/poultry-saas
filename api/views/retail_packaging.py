@@ -19,9 +19,10 @@ from api.models.retail_packaging import (
 from api.services.egg_pos import can_manage
 from api.services.retail_packaging import (
     receive_input, save_recipe_line, remove_recipe_line, pack_finished_goods,
-    positive, reverse_input_receipt,
+    positive, reverse_input_receipt, reverse_packing_run,
 )
 
+from api.models.accounting import JournalEntry
 from api.services.retail_stock_usage import record_stock_usage, reverse_stock_usage
 
 
@@ -37,7 +38,7 @@ def packing_dashboard(request):
     if request.method == 'POST':
         try:
             action = request.POST.get('action')
-            if action in ('stock_usage', 'reverse_stock_usage'):
+            if action in ('stock_usage', 'reverse_stock_usage', 'reverse_packing'):
                 from api.views.egg_pos import _verify_invoice_admin_password
                 if not _verify_invoice_admin_password(request):
                     return redirect('egg_pos_packing')
@@ -151,6 +152,11 @@ def packing_dashboard(request):
             elif action == 'recipe_remove':
                 remove_recipe_line(line_id=int(request.POST.get('line_id')))
                 messages.success(request, 'Recipe line removed. Historical packing batches are unchanged.')
+            elif action == 'reverse_packing':
+                run = reverse_packing_run(run_id=int(request.POST.get('run_id')), user=request.user,
+                                          reason=request.POST.get('reason'))
+                messages.success(request, f'Reversed duplicate batch {run.finished_lot.lot_code}: {run.quantity} units removed, original materials restored, Rs {run.total_cost:,.2f} journal reversed.')
+                return redirect('egg_pos_packing')
             elif action == 'packing':
                 expiry = (request.POST.get('finished_expiry_date') or '').strip()
                 if expiry:
@@ -213,6 +219,12 @@ def packing_dashboard(request):
         item = usage_choices.setdefault(key, {'name': f'{l.product.name} · {l.product.sku}', 'unit': 'each', 'kind':'finished', 'lots': []})
         item['lots'].append(usage_lot(l))
     usage_choices = {key: item for key,item in usage_choices.items() if item['kind']=='material' or any(l['supported'] for l in item['lots'])}
+    runs = list(RetailPackingRun.objects.select_related('product', 'finished_lot').order_by('-packed_date', '-id')[:30])
+    reversed_runs = {j.source_id: j for j in JournalEntry.objects.filter(
+        source_type='rn_packing_run_reverse', source_id__in=[r.pk for r in runs]).select_related('created_by')}
+    for run in runs:
+        run.reversal = reversed_runs.get(run.pk)
+        run.can_reverse = not run.reversal and run.finished_lot.quantity_remaining == run.quantity
     return render(request, 'api/egg_pos_packing.html', {
         'usage_choices': usage_choices,
         'usage_purposes': RetailStockUsage.PURPOSE_CHOICES,
@@ -227,6 +239,6 @@ def packing_dashboard(request):
         'products': list(EggPOSProduct.objects.filter(is_active=True).exclude(category='egg').order_by('name')),
         'recipes': recipes,
         'receipts': list(RetailInputLot.objects.select_related('material', 'supplier', 'created_by').order_by('-received_date', '-id')[:30]),
-        'runs': list(RetailPackingRun.objects.select_related('product', 'finished_lot').order_by('-packed_date', '-id')[:30]),
+        'runs': runs,
         'receipt_token': uuid4(), 'packing_token': uuid4(),
     })

@@ -17,6 +17,7 @@ from api.models.retail_packaging import (
     RetailPackingRecipeLine, RetailPackingRun, RetailPackingConsumption, RetailStockUsageAllocation,
 )
 from api.services.accounting import line, post_entry, money, normal_account_balance
+from api.models.accounting import JournalEntry
 
 COST_PRECISION = Decimal('0.000001')
 QTY_PRECISION = Decimal('0.001')
@@ -56,7 +57,12 @@ def input_lot_consumption_cost(lot, quantity):
     postings (excluding reversed usages) so the lot cannot leave rounding value
     in the ledger when its physical quantity reaches zero.
     """
-    packed = lot.packing_consumptions.aggregate(total=Sum('cost'))['total'] or ZERO
+    # Retain original consumption records for audit, but exclude reversed runs
+    # from the live FIFO book value. The reversal journal is the durable marker.
+    reversed_ids = JournalEntry.objects.filter(
+        source_type='rn_packing_run_reverse', source_id__isnull=False,
+    ).values('source_id')
+    packed = lot.packing_consumptions.exclude(run_id__in=reversed_ids).aggregate(total=Sum('cost'))['total'] or ZERO
     used = RetailStockUsageAllocation.objects.filter(material_lot=lot, usage__reversed_at__isnull=True).aggregate(total=Sum('cost'))['total'] or ZERO
     remaining_value = money(lot.total_cost - packed - used)
     if remaining_value < 0:
@@ -374,3 +380,83 @@ def pack_finished_goods(*, product_id, quantity, packed_date, token, user, notes
         ],
     )
     return run, True
+
+
+@transaction.atomic
+def reverse_packing_run(*, run_id, user, reason):
+    """Correct a wholly unused erroneous production run, never a physical loss."""
+    if not user.is_active or not (user.is_staff or user.is_superuser):
+        raise ValueError('Only administrators may reverse production.')
+    reason = (reason or '').strip()
+    if not 12 <= len(reason) <= 200:
+        raise ValueError('Enter a correction reason of 12–200 characters.')
+    run = RetailPackingRun.objects.select_for_update().get(pk=run_id)
+    key = f'rn:packing_run_reverse:{run.pk}'
+    if JournalEntry.objects.filter(source_key=key).exists():
+        raise ValueError('This production batch is already reversed.')
+    from api.services.egg_pos_mixed_sources import source_ids, primary_id, packed_source_reserved
+    from api.services.online_shop import reserved_quantity
+    group = primary_id(run.product_id)
+    group_ids = source_ids(group)
+    # Lock the same product/lot inventory used by stock usage and online checkout.
+    list(EggPOSProduct.objects.select_for_update().filter(pk__in=group_ids).order_by('pk'))
+    all_lots = list(EggPOSInventoryLot.objects.select_for_update().filter(
+        product_id__in=group_ids).order_by('pk'))
+    lot = next((x for x in all_lots if x.pk == run.finished_lot_id), None)
+    if (lot is None or lot.product_id != run.product_id or lot.source_type != 'packing'
+            or lot.quantity_received != run.quantity or lot.quantity_remaining != run.quantity
+            or lot.sale_allocations.exists() or lot.writeoffs.exists()
+            or lot.stock_usage_allocations.exists()):
+        raise ValueError('Batch is not entirely unused. Sales, usage, write-offs or partial consumption must be resolved first.')
+    today = timezone.localdate()
+    def sellable(x):
+        return x.received_date <= today and (not x.expiry_date or x.expiry_date >= today)
+    if sellable(lot):
+        other_group = sum(x.quantity_remaining for x in all_lots if x.pk != lot.pk and sellable(x))
+        other_source = sum(x.quantity_remaining for x in all_lots if x.pk != lot.pk and x.product_id == run.product_id and sellable(x))
+        if other_group < reserved_quantity(group) or other_source < packed_source_reserved(run.product_id):
+            raise ValueError('Stock is reserved for an online customer. Resolve the reservation first.')
+    consumptions = list(run.consumptions.order_by('source_lot_id'))
+    if not consumptions or sum((x.cost for x in consumptions), ZERO) != run.total_cost:
+        raise ValueError('Original material cost does not reconcile. No changes made.')
+    qty_by_lot = defaultdict(lambda: ZERO)
+    cost_by_lot = defaultdict(lambda: ZERO)
+    for item in consumptions:
+        if item.quantity_used <= 0 or item.cost < 0:
+            raise ValueError('Invalid original material allocation. No changes made.')
+        qty_by_lot[item.source_lot_id] += item.quantity_used
+        cost_by_lot[item.source_lot_id] += item.cost
+    source_lots = list(RetailInputLot.objects.select_for_update().filter(pk__in=qty_by_lot).order_by('pk'))
+    if len(source_lots) != len(qty_by_lot):
+        raise ValueError('Original source receipt missing. No changes made.')
+    original = JournalEntry.objects.get(source_key=f'rn:packing_run:{run.pk}')
+    original_lines = list(original.lines.select_related('account'))
+    expected = defaultdict(lambda: ZERO)
+    for source in source_lots:
+        if source.reversed_at or source.quantity_remaining + qty_by_lot[source.pk] > source.quantity_received:
+            raise ValueError('Cannot restore the original material receipt. No changes made.')
+        code = '1210' if source.material.kind == RetailInputMaterial.PACKAGING else '1220'
+        expected[code] += cost_by_lot[source.pk]
+    expected = {code: value for code, value in expected.items() if value != ZERO}
+    if (original.entry_date != run.packed_date or original.total_debit != run.total_cost
+            or original.total_credit != run.total_cost or run.total_cost <= 0
+            or len(original_lines) != len(expected) + 1
+            or any((r.account.code == '1200' and (r.debit != run.total_cost or r.credit != ZERO))
+                   or (r.account.code != '1200' and (r.debit != ZERO or r.credit != expected.get(r.account.code)))
+                   for r in original_lines)
+            or {r.account.code for r in original_lines} != {'1200', *expected}):
+        raise ValueError('Original production journal does not reconcile. No changes made.')
+    # Exactly undo the original accounting transfer; no new purchase, sale or expense.
+    post_entry(source_key=key, entry_date=original.entry_date,
+               reference=f'PACK-REV-{run.pk:06d}',
+               memo=f'Production correction #{run.pk}: {reason}',
+               source_type='rn_packing_run_reverse', source_id=run.pk, created_by=user,
+               lines=[line(r.account.code, debit=r.credit, credit=r.debit,
+                           description=f'Reversal: {r.description}', party_type=r.party_type,
+                           party_id=r.party_id, party_name=r.party_name) for r in original_lines])
+    for source in source_lots:
+        source.quantity_remaining += qty_by_lot[source.pk]
+        source.save(update_fields=['quantity_remaining'])
+    lot.quantity_remaining = 0
+    lot.save(update_fields=['quantity_remaining'])
+    return run

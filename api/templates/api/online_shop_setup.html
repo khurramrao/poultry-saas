@@ -16,6 +16,8 @@
   {% if request.user.is_superuser %}<a href="{% url 'raynoor_promotions' %}">Promotions &amp; Coupons</a> · <a href="{% url 'raynoor_analytics' %}">Website Analytics</a>{% endif %}
   <a href="{% url 'raynoor_store' %}" target="_blank" rel="noopener">Preview Customer Store ↗</a>
 </section>
+{% url 'raynoor_meta_catalogue' as feed_url %}
+{% if feed_url and offer_form.meta_catalogue_enabled %}
 <section class="setup-card" aria-labelledby="meta-feed-heading" style="margin-bottom:16px">
   <h3 id="meta-feed-heading">Meta catalogue feed</h3>
   <p>Use this permanent URL in Meta Commerce Manager with a scheduled data feed. Published, eligible products with the Meta catalogue checkbox enabled and a main photo are included automatically. No manual CSV upload is needed after setup.</p>
@@ -32,6 +34,7 @@
   </div>
   <div id="meta-catalogue-copy-status" class="setup-help" role="status" aria-live="polite"></div>
 </section>
+{% endif %}
 <div class="setup-metrics" aria-label="Online shop setup status">
   <div class="setup-metric"><strong>{{ product_count }}</strong><span>Active Retail POS products</span></div>
   <div class="setup-metric"><strong>{{ active_offer_count }}</strong><span>Published offers</span></div>
@@ -47,6 +50,7 @@
       <div class="setup-field"><label for="setup-product">Retail POS product</label><select id="setup-product" name="product" required><option value="">Select a product</option>{% for product in products %}<option value="{{ product.pk }}" data-category="{{ product.category }}" data-pack-noun="{{ product.retail_pack_noun }}" data-size="{{ product.size_label }}" data-product-name="{{ product.name }}" {% if product.pk|stringformat:'s' == offer_values.product %}selected{% endif %}>{{ product.name }} ({{ product.sku }}){% if not product.is_active %} — inactive{% endif %}</option>{% endfor %}</select></div>
       <div class="setup-field"><label for="setup-pack">Retail pack size</label><select id="setup-pack" name="pack_size" required><option value="1" {% if offer_values.pack_size == '1' %}selected{% endif %}>1 finished pack</option><option value="6" {% if offer_values.pack_size == '6' %}selected{% endif %}>6 eggs</option><option value="12" {% if offer_values.pack_size == '12' %}selected{% endif %}>12 eggs</option><option value="30" {% if offer_values.pack_size == '30' %}selected{% endif %}>30 eggs</option></select></div>
       <div class="setup-field"><label for="setup-title">Pack title (optional)</label><input id="setup-title" name="title" maxlength="160" value="{{ offer_values.title }}" placeholder="Defaults to the selected product name"></div>
+      <div class="setup-field"><label for="setup-public-slug">Product URL (optional)</label><div class="setup-help">raynoororganics.com/products/</div><input id="setup-public-slug" name="public_slug" maxlength="120" value="{{ offer_form.public_slug.value|default_if_none:'' }}" placeholder="sidr-honey-250g"><div class="setup-help">Leave blank for an automatic address. When editing, leave blank to keep the current address. Old links still work.</div></div>
       <div class="setup-field"><label for="setup-description">Product description</label>
         <div class="seo-format-toolbar" aria-label="Description formatting toolbar">
           <button type="button" data-format="bold" aria-label="Bold selected text"><strong>B</strong> Bold</button>
@@ -120,12 +124,14 @@
       <div class="setup-field"><label for="setup-order">Display order</label><input id="setup-order" type="number" name="sort_order" min="0" value="{{ offer_values.sort_order }}"></div>
       <div class="setup-field"><label class="setup-check"><input name="is_active" type="checkbox" {% if offer_values.is_active %}checked{% endif %}> Publish this pack on online store</label></div>
       <div class="setup-field"><label class="setup-check"><input name="prebooking_enabled" type="checkbox" {% if offer_values.prebooking_enabled %}checked{% endif %}> Accept online pre-booking when this pack is out of stock</label><div class="setup-help">Customers can send a request; this does not reserve inventory, take payment or guarantee delivery. Disabled by default.</div></div>
+      {% if offer_form.meta_catalogue_enabled %}
       <div class="setup-field"><label class="setup-check"><input name="meta_catalogue_enabled" type="checkbox" {% if offer_values.meta_catalogue_enabled %}checked{% endif %}> Include in Meta catalogue</label><div class="setup-help">Opt in only eligible non-egg products. This affects the Meta feed only, not website sales. Save a main product photo before importing.</div></div>
+      {% endif %}
       <div class="setup-actions"><button class="setup-primary" type="submit">{% if edit_offer %}Save pack changes{% else %}Save retail offer{% endif %}</button>{% if edit_offer %}<a class="setup-secondary" href="{% url 'raynoor_shop_setup' %}#packs">Cancel edit</a>{% endif %}</div>
     </form>
-    <div class="setup-grid" style="margin-top:18px"><table><thead><tr><th>Retail pack</th><th>Price</th><th>Status</th><th>Meta feed</th><th></th></tr></thead><tbody>
-    {% for offer in offers %}<tr><td><div style="display:flex;align-items:center;gap:10px">{% if offer.has_photo %}<img class="setup-thumb" src="{% url 'raynoor_offer_photo' offer_id=offer.pk %}?v={{ offer.photo_updated_at|date:'U' }}" loading="lazy" alt="">{% else %}<span style="font-size:22px">🥚</span>{% endif %}<div><strong>{{ offer.title|default:offer.product.name }}</strong><br><small>{{ offer.pack_label }} · {{ offer.product.name }}</small></div></div></td><td>Rs {{ offer.price_per_pack|floatformat:0|intcomma }}</td><td><span class="setup-tag {% if not offer.is_active %}off{% endif %}">{% if offer.is_active %}Active{% else %}Draft{% endif %}</span></td><td>{% if offer.meta_catalogue_enabled and offer.is_active and offer.product.is_active and not offer.product.is_egg and offer.has_photo %}Included{% else %}Excluded{% endif %}</td><td><a href="?offer={{ offer.pk }}#packs">Edit</a>{% if offer.is_active and offer.product.is_active %}<br><a href="{% url 'raynoor_product_detail' offer_id=offer.pk %}" target="_blank" rel="noopener">View product ↗</a>{% endif %}</td></tr>
-    {% empty %}<tr><td colspan="5">No retail offers configured. Create your first pack above.</td></tr>{% endfor %}
+    <div class="setup-grid" style="margin-top:18px"><table><thead><tr><th>Retail pack</th><th>Price</th><th>Status</th>{% if offer_form.meta_catalogue_enabled %}<th>Meta feed</th>{% endif %}<th></th></tr></thead><tbody>
+    {% for offer in offers %}<tr><td><div style="display:flex;align-items:center;gap:10px">{% if offer.has_photo %}<img class="setup-thumb" src="{% url 'raynoor_offer_photo' offer_id=offer.pk %}?v={{ offer.photo_updated_at|date:'U' }}" loading="lazy" alt="">{% else %}<span style="font-size:22px">🥚</span>{% endif %}<div><strong>{{ offer.title|default:offer.product.name }}</strong><br><small>{{ offer.pack_label }} · {{ offer.product.name }}</small></div></div></td><td>Rs {{ offer.price_per_pack|floatformat:0|intcomma }}</td><td><span class="setup-tag {% if not offer.is_active %}off{% endif %}">{% if offer.is_active %}Active{% else %}Draft{% endif %}</span></td>{% if offer_form.meta_catalogue_enabled %}<td>{% if offer.meta_catalogue_enabled and offer.is_active and offer.product.is_active and not offer.product.is_egg and offer.has_photo %}Included{% else %}Excluded{% endif %}</td>{% endif %}<td><a href="?offer={{ offer.pk }}#packs">Edit</a>{% if offer.is_active and offer.product.is_active %}<br><a href="{% url 'raynoor_product_detail' offer_id=offer.pk %}" target="_blank" rel="noopener">View product ↗</a>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="{% if offer_form.meta_catalogue_enabled %}5{% else %}4{% endif %}">No retail offers configured. Create your first pack above.</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
   <section class="setup-card" id="zones">

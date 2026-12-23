@@ -42,7 +42,7 @@ class RetailPasswordRecoveryTests(TestCase):
         assert wa.startswith('https://wa.me/923001234567?text=')
         msg = parse_qs(urlparse(wa).query)['text'][0]
         link = msg.split('password reset link: ', 1)[1].split('\n', 1)[0]
-        assert link.startswith('https://raynoororganics.com/api/shop/reset-password/')
+        assert link.startswith('https://raynoororganics.com/my-account/reset-password/')
         return urlparse(link).path
 
     def test_forgot_password_is_on_signin_page(self):

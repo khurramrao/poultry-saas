@@ -62,16 +62,16 @@ class RayNoorMinimumEggOrderTests(TestCase):
     def test_notice_is_on_shop_cart_checkout_and_product(self):
         shop = self.client.get(reverse('raynoor_store'))
         self.assertEqual(shop.status_code, 200)
-        self.assertContains(shop, 'Minimum egg order: Rs 1,000')
-        self.assertContains(shop, 'Minimum order: Rs 1,000 in eggs')
+        self.assertContains(shop, 'Minimum product order: Rs 1,000')
+        self.assertContains(shop, 'Product subtotal only')
         product = self.client.get(reverse('raynoor_product_detail', kwargs={'offer_id': self.offer.pk}))
         self.assertEqual(product.status_code, 200)
-        self.assertContains(product, 'Minimum order: Rs 1,000 in eggs')
+        self.assertContains(product, 'Minimum order: Rs 1,000 in RayNoor products')
         self.client.post(reverse('raynoor_cart_update'), {'offer_id': self.offer.pk, 'count': 3})
         cart = self.client.get(reverse('raynoor_cart'))
-        self.assertContains(cart, 'Add more eggs to cart')
+        self.assertContains(cart, 'Add more products to continue')
         checkout = self.client.get(reverse('raynoor_checkout'))
-        self.assertContains(checkout, 'Minimum egg subtotal: Rs 1,000')
+        self.assertContains(checkout, 'Minimum product order: Rs 1,000')
         response = self.client.post(reverse('raynoor_checkout'), {
             'name': 'Buyer', 'phone': '03001234567',
             'zone_id': str(self.zone.pk), 'address': 'Lahore, Test Address',

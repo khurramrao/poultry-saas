@@ -22,12 +22,14 @@ from django.contrib.auth import views as auth_views
 from api.views.auth import FarmLoginView
 from api.views.home import home
 from api.views import public_pages, customer_invoice
+from api import public_urls
 
 from django.conf import settings
 from django.conf.urls.static import static
 
 
 urlpatterns = [
+    *public_urls.legacy_urlpatterns,
     path('invoice/view/<str:token>/', customer_invoice.customer_invoice, name='raynoor_customer_invoice'),
     path('admin/', admin.site.urls),
     path('', home, name='home'),
@@ -43,6 +45,8 @@ urlpatterns = [
     path('login/', FarmLoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
 ]
+
+urlpatterns += public_urls.urlpatterns
 
 urlpatterns += static(settings.STATIC_URL, document_root=settings.BASE_DIR / "static")
 

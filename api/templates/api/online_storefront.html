@@ -1,5 +1,6 @@
 {% extends 'api/online_base.html' %}{% load humanize %}
 {% block page_title %}RayNoor Farm Products in Lahore · RayNoor Organic Farms{% endblock %}
+{% block head_extras %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{% url 'raynoor_store' %}">{% endblock %}
 {% block body %}
 {% include 'api/includes/flash_sale_styles.html' %}
 <style>

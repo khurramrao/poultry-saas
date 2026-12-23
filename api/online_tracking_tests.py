@@ -28,7 +28,7 @@ class GuestOrderTrackingTests(TestCase):
         cache.clear()
 
     def _order(self):
-        return checkout_order({str(self.offer.pk): 1}, account=None,
+        return checkout_order({str(self.offer.pk): 3}, account=None,
             name='Example Buyer', phone='03001234567',
             address='Some private address 123, Lahore', zone=self.zone, note='')
 
@@ -73,7 +73,7 @@ class GuestOrderTrackingTests(TestCase):
         self.assertNotContains(response, 'Some private address 123')
 
     def test_guest_order_remains_findable_from_nav_in_same_browser(self):
-        self.client.post(reverse('raynoor_cart_update'), {'offer_id': self.offer.pk, 'count': 1})
+        self.client.post(reverse('raynoor_cart_update'), {'offer_id': self.offer.pk, 'count': 3})
         response = self.client.post(reverse('raynoor_checkout'), {
             'name': 'Example Buyer', 'phone': '03001234567',
             'address': 'Some private address 123, Lahore', 'zone_id': self.zone.pk,
@@ -86,7 +86,7 @@ class GuestOrderTrackingTests(TestCase):
         self.assertContains(lookup, reverse('raynoor_order_tracking', kwargs={'token': order.token}))
         store = self.client.get(reverse('raynoor_store'))
         self.assertContains(store, reverse('raynoor_order_lookup'))
-        self.assertContains(store, 'Track your delivery without signing in')
+        self.assertContains(store, 'aria-label="Track your order"')
 
     def test_guest_lookup_rate_limit(self):
         order = self._order()

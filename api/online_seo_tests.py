@@ -49,7 +49,7 @@ class ProductSeoAndFormattingTests(TestCase):
     def test_empty_seo_fallback(self):
         self.offer.seo_title='';self.offer.seo_description='';self.offer.save(update_fields=['seo_title','seo_description'])
         r=self.client.get(self.url());self.assertEqual(r.status_code,200)
-        self.assertContains(r,'RayNoor Farm Fresh Eggs — 6 Pack | RayNoor Farms Lahore')
+        self.assertContains(r,'RayNoor Farm Fresh Eggs — 6 Pack | RayNoor Organic Farms Lahore')
         self.assertContains(r,'Product Highlights',html=False)
 
     def test_setup_saves_fields_without_affecting_pos_inventory(self):

@@ -99,7 +99,7 @@
       <div class="rp-field full"><label>Admin Password</label><input type="password" name="admin_password" required autocomplete="new-password"></div>
       <div class="rp-field full"><button class="rp-btn">Pack &amp; Post Finished Stock</button></div>
     </form>
-    <p class="rp-note" style="margin-top:16px"><b>Safety:</b> Production is blocked when a recipe ingredient or assigned material is short, expired or missing. Ingredient-only production requires explicit confirmation. Packaging-only recipes cannot create phantom filled jars. Current version does not include reversing posted packing batches.</p>
+    <p class="rp-note" style="margin-top:16px"><b>Safety:</b> Production is blocked when a recipe ingredient or assigned material is short, expired or missing. Ingredient-only production requires explicit confirmation. Packaging-only recipes cannot create phantom filled jars. Duplicate production batches can be reversed from Batch History only if the entire original finished lot is unused.</p>
   </section>
 <section class="rp-card" id="rp-material-browser" data-rn-panel="materials">
   <div class="rp-browser-head">
@@ -212,7 +212,25 @@
   </tbody></table></div>
 </section>
 
-<section class="rp-card" data-rn-panel="history"><h3>Finished Production History</h3><div class="rp-table"><table><thead><tr><th>When</th><th>SKU / Lot</th><th>Units</th><th>Material consumed / normal loss</th><th>Total Cost</th></tr></thead><tbody>{% for x in runs %}<tr><td>{{ x.packed_date|date:'d M Y' }}</td><td><strong>{{ x.product.sku }}</strong><br><span class="rp-small">{{ x.finished_lot.lot_code }}</span></td><td>{{ x.quantity }}</td><td>{% for u in x.material_usage %}<div>{{ u.material }}: {{ u.consumed }} {{ u.unit }} (loss {{ u.normal_loss }})</div>{% empty %}<span class="rp-small">Legacy run</span>{% endfor %}</td><td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td colspan="5">No finished product packing recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="rp-card" data-rn-panel="history">
+<h3>Finished Production History</h3>
+<p class="rp-small">Reverse only erroneous entries where no actual production took place. The entire untouched batch is corrected, original materials are restored and the accounting entry is reversed.</p>
+<div class="rp-table"><table><thead><tr><th>When</th><th>SKU / Lot</th><th>Units</th><th>Material consumed / normal loss</th><th>Total Cost</th><th>Status / correction</th></tr></thead>
+<tbody>{% for x in runs %}<tr>
+<td>{{ x.packed_date|date:'d M Y' }}<div class="rp-small">Entered {{ x.created_at|date:'d M Y H:i' }}</div></td>
+<td><strong>{{ x.product.sku }}</strong><div class="rp-small">{{ x.finished_lot.lot_code }}</div></td>
+<td>{{ x.quantity }}</td>
+<td>{% for u in x.material_usage %}<div>{{ u.material }}: {{ u.consumed }} {{ u.unit }} (loss {{ u.normal_loss }})</div>{% empty %}<span class="rp-small">Legacy run</span>{% endfor %}</td>
+<td>Rs {{ x.total_cost|floatformat:2|intcomma }}</td>
+<td>{% if x.reversal %}<span class="rp-pill low">Reversed</span><div class="rp-small">{{ x.reversal.created_by }} · {{ x.reversal.created_at|date:'d M Y H:i' }}</div><div class="rp-small">{{ x.reversal.memo }}</div>
+{% elif x.can_reverse %}<span class="rp-pill">Posted</span><details><summary style="cursor:pointer;color:#a34a14">Reverse duplicate batch</summary>
+<form method="post" class="rp-form" autocomplete="off" onsubmit="return confirm('Reverse this entire erroneous batch, restore its original materials and undo its accounting transfer?');">{% csrf_token %}
+<input type="hidden" name="action" value="reverse_packing"><input type="hidden" name="run_id" value="{{ x.pk }}">
+<div class="rp-field full"><label>Correction reason</label><textarea name="reason" minlength="12" maxlength="200" required></textarea></div>
+<div class="rp-field full"><label>Admin password</label><input name="admin_password" type="password" autocomplete="new-password" required></div>
+<div class="rp-field full"><button class="rp-btn warn" type="submit">Reverse batch</button></div></form></details>
+{% else %}<span class="rp-pill">Posted</span><div class="rp-small">Unavailable for reversal (not fully in stock).</div>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="6">No finished product packing recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
 <script>
 (function () {
   'use strict';
