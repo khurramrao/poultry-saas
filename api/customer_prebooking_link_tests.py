@@ -28,7 +28,7 @@ class ExistingCustomerPrebookingTests(TestCase):
         self.assertContains(response, f"?customer={self.customer.id}#entry")
 
     def test_can_save_phone_without_changing_prior_invoices(self):
-        sale = EggPOSSale.objects.create(sale_number="RNE-CUSTTEST-1", customer=self.customer)
+        sale = EggPOSSale.objects.create(created_by=self.admin, sale_number="RNE-CUSTTEST-1", customer=self.customer)
         response = self.client.post(self.detail, {
             "name": "Danish Shah Alam", "phone": "03001234567", "company_name": "",
             "address": "", "notes": "",

@@ -100,6 +100,17 @@
 @media(max-width:1100px){.pb-column-head,.pb-record>summary{grid-template-columns:minmax(135px,1.2fr) minmax(200px,2.5fr) minmax(95px,.9fr) minmax(110px,1fr)}}
 .pb-list[data-view="cards"] .pb-record>summary{grid-template-columns:1fr auto}
 @media(max-width:760px){.pb-record>summary{grid-template-columns:1fr auto!important}.pb-saved-item{gap:5px}.pb-saved-rate{font-size:11px}}
+
+.pb-items .pb-item{position:relative;padding-right:48px}
+.pb-entry-line .pb-remove{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:7px;background:transparent;color:#657789;font-size:21px;line-height:1;cursor:pointer}
+.pb-entry-line .pb-remove:hover,.pb-entry-line .pb-remove:focus-visible{background:#fff0ef;color:#ae3030}
+.pb-entry-line:only-of-type .pb-remove,.pb-remove[hidden]{display:none}
+.pb-items .pb-input{min-width:0}
+.pb-row-tools{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px}
+.pb-row-tools .pb-add-item{margin:0}
+.pb-add-item:disabled{cursor:default;opacity:.75}
+#pb-row-status{color:#546e7d;font-size:12px;font-weight:600}
+@media(max-width:760px){.pb-entry-line .pb-remove{top:13px;transform:none}.pb-items .pb-item{padding-right:44px}}
 </style>
 {% endblock %}
 {% block egg_pos_content %}
@@ -253,9 +264,12 @@
         <div class="pb-field pb-full"><label for="pb-area">Delivery Area / Address (optional)</label><input id="pb-area" class="pb-input" name="delivery_area" maxlength="180" placeholder="e.g. DHA Phase 6, Lahore" value="{{ form.delivery_area }}"></div>
       </div>
       <div class="pb-items"><div class="pb-item pb-item-head"><span>Product</span><span>Quantity</span><span>Unit</span><span>Agreed Rate (Rs / unit)</span><span>Line Total (Rs)</span></div>
-      {% for line in line_rows %}<div class="pb-item pb-entry-line" {% if not forloop.first and not line.product_id and not line.quantity %}hidden{% endif %}><select class="pb-input" name="product_{{ forloop.counter }}"><option value="">{% if forloop.first %}Select product *{% else %}Optional item{% endif %}</option>{% for product in products %}<option value="{{ product.id }}" data-category="{{ product.category }}" data-pack-noun="{{ product.retail_pack_noun }}" {% if line.product_id == product.id %}selected{% endif %}>{{ product.name }}{% if not product.is_active %} (inactive){% endif %}</option>{% endfor %}</select><input class="pb-input" type="number" min="1" max="10000" name="quantity_{{ forloop.counter }}" placeholder="Qty" value="{{ line.quantity }}"><select class="pb-input" name="unit_{{ forloop.counter }}">{% for key,label in units %}<option value="{{ key }}" data-kind="{% if key == 'jar' %}jar{% else %}egg{% endif %}" {% if line.unit == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><input class="pb-input pb-quoted-rate" type="number" min="0" max="99999999.99" step="0.01" name="quoted_unit_price_{{ forloop.counter }}" placeholder="e.g. 1050" value="{{ line.quoted_unit_price }}" aria-label="Agreed rate in rupees for item {{ forloop.counter }} per selected unit"><output class="pb-line-total" aria-label="Line total for item {{ forloop.counter }}">—</output></div>{% endfor %}
+      {% for line in line_rows %}<div class="pb-item pb-entry-line"><select class="pb-input" name="product_{{ forloop.counter }}"><option value="">{% if forloop.first %}Select product *{% else %}Optional item{% endif %}</option>{% for product in products %}<option value="{{ product.id }}" data-category="{{ product.category }}" data-pack-noun="{{ product.retail_pack_noun }}" {% if line.product_id == product.id %}selected{% endif %}>{{ product.name }}{% if not product.is_active %} (inactive){% endif %}</option>{% endfor %}</select><input class="pb-input" type="number" min="1" max="10000" name="quantity_{{ forloop.counter }}" placeholder="Qty" value="{{ line.quantity }}"><select class="pb-input" name="unit_{{ forloop.counter }}">{% for key,label in units %}<option value="{{ key }}" data-kind="{% if key == 'jar' %}jar{% else %}egg{% endif %}" {% if line.unit == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><input class="pb-input pb-quoted-rate" type="number" min="0" max="99999999.99" step="0.01" name="quoted_unit_price_{{ forloop.counter }}" placeholder="e.g. 1050" value="{{ line.quoted_unit_price }}" aria-label="Agreed rate in rupees for item {{ forloop.counter }} per selected unit"><output class="pb-line-total" aria-label="Line total for item {{ forloop.counter }}">—</output><button class="pb-remove" type="button" title="Remove product" aria-label="Remove item {{ forloop.counter }}">×</button></div>{% endfor %}
       </div>
-      <button type="button" class="pb-add-item" id="pb-add-item">+ Add another product</button>
+      <div class="pb-row-tools">
+        <button type="button" class="pb-add-item" id="pb-add-item" data-limit="{{ max_booking_lines|default:5 }}">+ Add another product</button>
+        <span id="pb-row-status" role="status"></span>
+      </div>
       <div class="pb-quote-summary" id="pb-quote-preview" aria-live="polite">Enter a rate per selected unit to calculate the quoted items total. Prices are not charged until a POS sale is created.</div>
       <div class="pb-field"><label for="pb-notes">Customer Notes / Preference (optional)</label><textarea class="pb-input pb-area" id="pb-notes" name="notes" maxlength="2000" placeholder="Rider instructions, gate number, customer preferences…">{{ form.notes }}</textarea></div>
       <div class="pb-actions" style="margin-top:14px"><button class="pb-button primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> {% if edit_booking %}Save Booking Correction{% else %}Save Pre-Booking{% endif %}</button><span class="pb-muted">This is an enquiry record, not an invoice or stock reservation.</span></div>
@@ -278,7 +292,6 @@
   const entry = document.getElementById('entry');
   document.querySelectorAll('[data-open-entry]').forEach(link=>link.addEventListener('click',()=>{if(entry) entry.open=true;}));
   const add = document.getElementById('pb-add-item');
-  function update(){if(add) add.hidden = !document.querySelector('.pb-entry-line[hidden]');}
   function syncProductUnit(row){
     const product = row.querySelector('select[name^="product_"]');
     const units = row.querySelector('select[name^="unit_"]');
@@ -297,13 +310,69 @@
       units.value = kind === 'jar' ? 'jar' : 'tray';
     }
   }
-  document.querySelectorAll('.pb-entry-line').forEach(row=>{
-    syncProductUnit(row);
-    row.querySelector('select[name^="product_"]')?.addEventListener('change',()=>{
-      syncProductUnit(row); updateQuote();
+  const items = entry.querySelector('.pb-items');
+  const limit = Number(add.dataset.limit);
+  const status = document.getElementById('pb-row-status');
+  const rows = () => Array.from(items.querySelectorAll('.pb-entry-line'));
+  const prototype = rows()[0].cloneNode(true);
+  function renumber(){
+    const current = rows();
+    current.forEach((row, index) => {
+      const n = index + 1;
+      row.querySelectorAll('[name]').forEach(el => {
+        el.name = el.name.replace(/_\d+$/, '_' + n);
+        const field = el.name.replace(/_\d+$/, '');
+        const labels = {product:'Product', quantity:'Quantity', unit:'Unit', quoted_unit_price:'Agreed rate in rupees'};
+        el.setAttribute('aria-label', labels[field] + ' for item ' + n);
+      });
+      row.querySelector('select').options[0].textContent = index ? 'Select product' : 'Select product *';
+      row.querySelector('output').setAttribute('aria-label','Line total for item ' + n);
+      const remove = row.querySelector('.pb-remove');
+      remove.setAttribute('aria-label','Remove item ' + n);
+      remove.hidden = current.length === 1;
     });
+    add.disabled = current.length >= limit;
+    status.textContent = add.disabled ? 'Maximum of ' + limit + ' rows reached' :
+      current.length + (current.length === 1 ? ' product row' : ' product rows');
+  }
+  rows().forEach(syncProductUnit);
+  items.addEventListener('change', event => {
+    if(event.target.matches('select[name^="product_"]')){
+      syncProductUnit(event.target.closest('.pb-entry-line'));
+    }
+    updateQuote();
   });
-  if(add){add.addEventListener('click',()=>{const next=document.querySelector('.pb-entry-line[hidden]');if(next){next.hidden=false;syncProductUnit(next);next.querySelector('select')?.focus();}update();updateQuote();});update();}
+  items.addEventListener('input',updateQuote);
+  add.addEventListener('click',() => {
+    if(rows().length >= limit) return;
+    const row = prototype.cloneNode(true);
+    row.querySelectorAll('input').forEach(el => { el.defaultValue = ''; el.value = ''; });
+    row.querySelectorAll('option').forEach(opt => {
+      opt.defaultSelected = false;
+      opt.disabled = false;
+      opt.hidden = false;
+    });
+    const product = row.querySelector('select[name^="product_"]');
+    product.value = '';
+    row.querySelector('select[name^="unit_"]').value = 'tray';
+    items.appendChild(row);
+    syncProductUnit(row);
+    renumber();
+    updateQuote();
+    product.focus();
+  });
+  items.addEventListener('click', event => {
+    const remove = event.target.closest('.pb-remove');
+    if(!remove || rows().length <= 1) return;
+    const row = remove.closest('.pb-entry-line');
+    const index = rows().indexOf(row);
+    row.remove();
+    renumber();
+    updateQuote();
+    const left = rows();
+    left[Math.min(index, left.length - 1)].querySelector('select').focus();
+  });
+  renumber();
   function updateQuote(){
     const preview=document.getElementById('pb-quote-preview');if(!preview)return;
     let total=0,missing=false,any=false;
@@ -326,9 +395,7 @@
     else if(missing)preview.textContent='Some items are missing a rate. The quoted total is not yet finalized.';
     else preview.textContent='Quoted items total: Rs '+(total/100).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2})+' (delivery charges excluded).';
   }
-  document.querySelectorAll('.pb-entry-line select,.pb-entry-line input').forEach(el=>{
-    el.addEventListener('input',updateQuote);el.addEventListener('change',updateQuote);
-  });updateQuote();
+  updateQuote();
   const list = document.getElementById('pb-booking-results');
   document.querySelectorAll('[data-set-view]').forEach(button=>button.addEventListener('click',()=>{
     if(!list) return;

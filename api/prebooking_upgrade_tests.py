@@ -38,7 +38,7 @@ class PrebookingUpgradeTests(TestCase):
 
     def test_atomic_conversion_link_and_duplicate_block(self):
         booking = self.make_book('facebook')
-        sale = EggPOSSale.objects.create(sale_number='RNE-00125', net_total=Decimal('1800.00'))
+        sale = EggPOSSale.objects.create(created_by=self.admin, sale_number='RNE-00125', net_total=Decimal('1800.00'))
         with transaction.atomic():
             locked = lock_confirmed_for_sale(self.admin, booking.pk)
             complete_with_sale(locked, sale, self.admin)
@@ -56,8 +56,8 @@ class PrebookingUpgradeTests(TestCase):
         self.make_book('instagram', 'completed', 'RNE-00202')
         self.make_book('facebook', 'cancelled')
         self.make_book('whatsapp', 'confirmed')
-        EggPOSSale.objects.create(sale_number='RNE-00201', net_total=Decimal('2750.00'), is_reversed=False)
-        EggPOSSale.objects.create(sale_number='RNE-00202', net_total=Decimal('990.00'), is_reversed=True)
+        EggPOSSale.objects.create(created_by=self.admin, sale_number='RNE-00201', net_total=Decimal('2750.00'), is_reversed=False)
+        EggPOSSale.objects.create(created_by=self.admin, sale_number='RNE-00202', net_total=Decimal('990.00'), is_reversed=True)
         response = self.client.get(self.url, {'report_month': 'all'})
         self.assertEqual(response.status_code, 200)
         rows = {r['key']: r for r in response.context['channel_rows']}
@@ -71,5 +71,5 @@ class PrebookingUpgradeTests(TestCase):
     def test_form_is_collapsed_until_opened(self):
         response = self.client.get(self.url)
         self.assertContains(response, 'pb-entry')
-        self.assertContains(response, '+ Add another egg product')
+        self.assertContains(response, '+ Add another product')
         self.assertContains(response, 'Which Platform Brings Sales?')

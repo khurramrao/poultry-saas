@@ -1,4 +1,5 @@
 """Private, manual social pre-bookings. Never reserves stock or posts sales/accounts."""
+import re
 import uuid
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -23,6 +24,41 @@ from api.models.egg_pos_prebooking import (
 )
 from api.services.egg_pos import can_manage
 from api.services.egg_pos_prebooking_whatsapp import build_prebooking_whatsapp
+
+
+MAX_BOOKING_LINES = 100
+_LINE_KEY = re.compile(r"(?:product|quantity|unit|quoted_unit_price)_([1-9][0-9]*)")
+
+
+def _line_numbers(data, *, redisplay=False):
+    """Read the submitted indices, including partial items and legacy five-row forms."""
+    numbers = set()
+    for key in data:
+        match = _LINE_KEY.fullmatch(key)
+        if not match:
+            continue
+        raw = match[1]
+        if len(raw) > len(str(MAX_BOOKING_LINES)) or int(raw) > MAX_BOOKING_LINES:
+            if redisplay:
+                continue
+            raise ValueError(f"Up to {MAX_BOOKING_LINES} product rows are allowed. Nothing was saved.")
+        if not redisplay and hasattr(data, 'getlist') and len(data.getlist(key)) != 1:
+            raise ValueError("A product field was submitted twice. Check the items before saving.")
+        numbers.add(int(raw))
+    return sorted(numbers)
+
+
+def _entry_rows(data):
+    """Keep all entered items on validation errors, even a row with just a rate."""
+    rows = []
+    for i in _line_numbers(data, redisplay=True):
+        product = (data.get(f"product_{i}") or "").strip()
+        quantity = data.get(f"quantity_{i}") or ""
+        rate = data.get(f"quoted_unit_price_{i}") or ""
+        if product or quantity or rate:
+            rows.append(dict(product_id=int(product) if product.isascii() and product.isdigit() and len(product) <= 19 else 0,
+                             quantity=quantity, unit=data.get(f"unit_{i}") or "tray", quoted_unit_price=rate))
+    return rows
 
 
 def _is_admin(user):
@@ -69,7 +105,7 @@ def _validate(data):
             raise ValueError("Delivery end time must be later than the start time.")
     lines = []
     total = 0
-    for i in range(1, 6):
+    for i in _line_numbers(data):
         product_raw = (data.get(f"product_{i}") or "").strip()
         quantity_raw = (data.get(f"quantity_{i}") or "").strip()
         unit = (data.get(f"unit_{i}") or "tray").strip()
@@ -86,6 +122,8 @@ def _validate(data):
             raise ValueError(f"Item {i} quantity must be between 1 and 10,000.")
         if unit not in UNIT_MULTIPLIER:
             raise ValueError(f"Invalid unit for item {i}.")
+        if not 0 < product_id <= 9223372036854775807:
+            raise ValueError(f"Invalid product in item {i}.")
         product = EggPOSProduct.objects.filter(pk=product_id).first()
         if not product:
             raise ValueError(f"Invalid product in item {i}.")
@@ -403,9 +441,7 @@ def _context(request, edit_id=None):
             pass
     if request.method == 'POST' and request.POST.get('action') in ('create', 'update'):
         entry = request.POST
-        lines = [dict(product_id=int(entry.get(f"product_{i}") or 0) if str(entry.get(f"product_{i}") or '0').isdigit() else 0,
-                      quantity=entry.get(f"quantity_{i}") or "", unit=entry.get(f"unit_{i}") or "tray",
-                      quoted_unit_price=entry.get(f"quoted_unit_price_{i}") or "") for i in range(1,6)]
+        lines = _entry_rows(entry)
         form = dict(customer_name=entry.get('customer_name') or '',customer_phone=entry.get('customer_phone') or '',
                     channel=entry.get('channel') or '', delivery_area=entry.get('delivery_area') or '',
                     expected_date=entry.get('expected_date') or '',
@@ -423,13 +459,14 @@ def _context(request, edit_id=None):
         lines = [dict(product_id=l.product_id, quantity=l.quantity, unit=l.unit,
                       quoted_unit_price=l.quoted_unit_price if l.quoted_unit_price is not None else '')
                  for l in edit_booking.lines.all()]
-        lines += [dict(product_id=0, quantity='', unit='tray', quoted_unit_price='')] * max(0, 5-len(lines))
         token = str(uuid.uuid4())
     else:
         form = dict(customer_name='', customer_phone='', channel='', delivery_area='', expected_date='',
                     delivery_time_from='', delivery_time_to='', notes='')
-        lines = [dict(product_id=0, quantity='', unit='tray', quoted_unit_price='') for _ in range(5)]
+        lines = []
         token = str(uuid.uuid4())
+    if not lines:
+        lines = [dict(product_id=0, quantity='', unit='tray', quoted_unit_price='')]
     selected_customer = None
     if edit_booking and edit_booking.customer_id:
         selected_customer = edit_booking.customer
@@ -462,7 +499,8 @@ def _context(request, edit_id=None):
                                   booking.status not in ("completed", "cancelled"))
     return dict(bookings=bookings, products=products, channels=CHANNELS, units=UNITS,
                 statuses=STATUSES, active_status=status, source_filter=source_filter, search=search, today=today,
-                form=form, line_rows=lines, request_token=token, edit_booking=edit_booking,
+                form=form, line_rows=lines, max_booking_lines=MAX_BOOKING_LINES,
+                request_token=token, edit_booking=edit_booking,
                 selected_customer=selected_customer,
                 report_month=report_month, channel_rows=channel_rows, channel_total=channel_total,
                 counts=counts)
