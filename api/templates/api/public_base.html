@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  {% load shop_seo %}{% if request.resolver_match.url_name %}<link rel="canonical" href="{% preferred_url request.resolver_match.url_name %}">{% endif %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="{% block meta_description %}Meet RayNoor's poultry, livestock and smart farm programmes.{% endblock %}">

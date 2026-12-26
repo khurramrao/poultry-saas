@@ -46,7 +46,7 @@ class PublicURLTests(TestCase):
         self.assertContains(response, 'rel="canonical"')
         detail = self.client.get(reverse('raynoor_product_detail',args=[self.offer.pk]))
         self.assertContains(detail, 'Rs 1,250')
-        self.assertContains(detail, 'href="http://testserver/products/sidr-honey-250g/"')
+        self.assertContains(detail, 'href="https://raynoororganics.com/products/sidr-honey-250g/"')
         self.assertEqual(self.client.head(reverse('raynoor_product_detail',args=[self.offer.pk])).status_code, 200)
         self.assertTrue(tracking_link('whatsapp', offer_id=self.offer.pk).startswith(
             'https://raynoororganics.com/products/sidr-honey-250g/?'))

@@ -1,12 +1,15 @@
-{% load static %}
+{% load static shop_seo %}
+{% shop_sections as section_links %}
+{% url 'raynoor_store' as store_url %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#153a2c">
-  <meta name="description" content="Discover RayNoor Organic Farms: farm-fresh eggs, carefully sourced cow and buffalo desi ghee, and more natural essentials for families in Lahore. Explore our farming journey and shop online.">
-  <title>RayNoor Organic Farms | Farm-Fresh Eggs, Desi Ghee &amp; More</title>
+  <meta name="description" content="Order farm-fresh eggs, cow and buffalo desi ghee, Sidr honey and spices from RayNoor Organic Farms for delivery in selected areas of Lahore.">
+  <title>RayNoor Organic Farms | Eggs, Desi Ghee &amp; Honey in Lahore</title>
+  {% shop_meta 'home' %}
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <style>
@@ -211,8 +214,8 @@
     <div class="wrap hero-layout">
       <div class="hero-copy">
         <span class="eyebrow"><span class="dot" aria-hidden="true"></span> From our farm &amp; trusted producers</span>
-        <h1 id="hero-heading">Nature's Goodness, Delivered to Your Family.</h1>
-        <p class="hero-lead">Farm-fresh eggs, carefully sourced pure desi ghee, natural honey, spices and more — bringing quality, freshness and trust to your everyday table.</p>
+        <h1 id="hero-heading">Farm-Fresh Eggs, Desi Ghee &amp; Honey in Lahore</h1>
+        <p class="hero-lead">Choose eggs for breakfast, cow or buffalo ghee for cooking, and Sidr honey for your table. Check delivery to your area at checkout.</p>
         <div class="hero-buttons">
           <a class="button button-green" href="{% url 'raynoor_store' %}"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i> Explore Products</a>
           <a class="button button-outline" href="{% url 'raynoor_farm_original' %}">Discover Our Farm <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
@@ -239,10 +242,10 @@
     <div class="wrap">
       <div class="section-top"><div class="section-kicker">Shop the RayNoor collection</div><h2 id="products-title">Everyday essentials, thoughtfully selected.</h2><p class="section-intro">From the eggs on your breakfast table to the ghee in your favourite recipes, discover products chosen with care.</p></div>
       <div class="category-grid">
-        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-eggs.webp' %}" alt="Basket of natural brown and cream eggs, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Fresh Eggs</h3><p>Desi, white and premium egg packs for your family.</p><a class="card-link" href="{% url 'raynoor_store' %}">Shop Eggs <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
-        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-ghee.webp' %}" alt="Glass jars of golden ghee, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Pure Desi Ghee</h3><p>Cow and buffalo desi ghee in convenient sealed jars.</p><a class="card-link" href="{% url 'raynoor_store' %}">Shop Desi Ghee <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
-        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-honey.webp' %}" alt="Honey jar with a wooden honey dipper, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Natural Honey</h3><p>Discover our Sidr (Beri) honey and other pantry essentials.</p><a class="card-link" href="{% url 'raynoor_store' %}">Shop Honey →</a></div></article>
-        <article class="category-card"><div class="category-image"><div class="category-art" role="img" aria-label="Illustration representing future natural oils and spices"><i class="fa-solid fa-seedling" aria-hidden="true"></i></div><span class="coming">In development</span></div><div class="category-body"><h3>More from RayNoor</h3><p>Exploring oils, spices and other natural food staples.</p><a class="card-link" href="{% url 'raynoor_about_public' %}">Our Journey <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
+        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-eggs.webp' %}" alt="Basket of natural brown and cream eggs, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Fresh Eggs</h3><p>Choose a dozen for breakfast or a tray of 30 for the family.</p><a class="card-link" href="{{ section_links.egg.url|default:store_url }}">Shop Eggs <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
+        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-ghee.webp' %}" alt="Glass jars of golden ghee, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Pure Desi Ghee</h3><p>Cow and buffalo desi ghee in convenient sealed jars.</p><a class="card-link" href="{{ section_links.ghee.url|default:store_url }}">Shop Desi Ghee <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
+        <article class="category-card"><div class="category-image"><img src="{% static 'images/raynoor-home-honey.webp' %}" alt="Honey jar with a wooden honey dipper, illustrative" width="780" height="660" loading="lazy" decoding="async"></div><div class="category-body"><h3>Natural Honey</h3><p>Try a spoonful of Sidr (Beri) honey with yoghurt or on toast.</p><a class="card-link" href="{{ section_links.honey.url|default:store_url }}">Shop Honey →</a></div></article>
+        <article class="category-card"><div class="category-image"><div class="category-art" aria-hidden="true"><i class="fa-solid fa-pepper-hot"></i></div></div><div class="category-body"><h3>Spices</h3><p>Add a touch of heat to daal, pasta or pizza with red chilli flakes.</p><a class="card-link" href="{{ section_links.spices.url|default:store_url }}">Shop Spices <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></article>
       </div>
       <p class="note">Category photos are illustrative. Current products, pack sizes and availability are shown in the online shop.</p>
     </div>
@@ -276,11 +279,11 @@
     </div>
   </section>
   <section class="section section-tint" id="goats" aria-labelledby="goats-title"><div class="wrap"><div class="goat-band"><div><div class="section-kicker">Beyond the food basket</div><h2 id="goats-title">Goats, care &amp; Qurbani preparation.</h2><p>Explore our goat-farming journey, responsible animal management and developing Qurbani services.</p></div><a class="button button-green" href="{% url 'raynoor_goats_public' %}">Explore Our Farm <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></div></section>
-  <section class="closing" aria-labelledby="closing-title"><div class="wrap"><div class="closing-inner"><div class="section-kicker" style="color:#b9dfc7">From RayNoor to your home</div><h2 id="closing-title">Make something good part of every day.</h2><p>Explore our current range of eggs and desi ghee, with upcoming additions as RayNoor grows.</p><div class="closing-actions"><a class="button button-cream" href="{% url 'raynoor_store' %}"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i> Shop Products</a><a class="button button-outline" href="{% url 'raynoor_about_public' %}">Learn About RayNoor</a></div></div></div></section>
+  <section class="closing" aria-labelledby="closing-title"><div class="wrap"><div class="closing-inner"><div class="section-kicker" style="color:#b9dfc7">From RayNoor to your home</div><h2 id="closing-title">Make something good part of every day.</h2><p>Check current prices, pack sizes and availability for delivery in Lahore.</p><div class="closing-actions"><a class="button button-cream" href="{% url 'raynoor_store' %}"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i> Shop Products</a><a class="button button-outline" href="{% url 'raynoor_about_public' %}">Learn About RayNoor</a></div></div></div></section>
 </main>
 <footer class="site-footer"><div class="wrap"><div class="footer-grid">
   <div class="footer-brand"><a href="{% url 'home' %}" class="footer-logo"><img src="{% static 'images/RAYNOOR-2-LOGO.png' %}" alt="" width="47" height="47"><strong>RayNoor Organic Farms</strong></a><p>Premium everyday food essentials, responsible farming and a vision for better service.</p><p>Serving Lahore through our online store.</p></div>
-  <div><h3>Shop</h3><nav aria-label="Shop links"><a href="{% url 'raynoor_store' %}">All Products</a><a href="#our-products">Fresh Eggs</a><a href="#our-products">Desi Ghee</a><a href="#our-products">Honey &amp; Spices</a><a href="{% url 'raynoor_order_lookup' %}">Track Order</a></nav></div>
+  <div><h3>Shop</h3><nav aria-label="Shop links"><a href="{% url 'raynoor_store' %}">All Products</a>{% for link in section_links.values %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}<a href="{% url 'raynoor_order_lookup' %}">Track Order</a></nav></div>
   <div><h3>Our Farm</h3><nav aria-label="Farm links"><a href="{% url 'raynoor_poultry_public' %}">Poultry &amp; Eggs</a><a href="{% url 'raynoor_goats_public' %}">Goats &amp; Qurbani</a><a href="{% url 'raynoor_technology_public' %}">Smart Farming</a><a href="{% url 'raynoor_investors_public' %}">Investor Information</a></nav></div>
   <div><h3>RayNoor</h3><nav aria-label="Company links"><a href="{% url 'raynoor_about_public' %}">About Us</a><a href="{% url 'raynoor_store' %}">Order Online</a><a href="{% url 'raynoor_account' %}">My Account</a><a href="{% url 'raynoor_staff_portal' %}">Staff Portal</a><a href="{% url 'raynoor_investor_portal' %}">Investor Login</a></nav></div>
 </div><div class="footer-bottom"><span>© {% now "Y" %} RayNoor Organic Farms. All rights reserved.</span><span>Farm &amp; food. Thoughtfully connected.</span></div></div></footer>

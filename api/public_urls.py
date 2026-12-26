@@ -13,6 +13,7 @@ from api.models.online_shop import OnlineOffer
 from api.models.public_offer_urls import OnlineOfferSlug
 from api.services.public_slugs import canonical_slug, ensure_offer_slug, SLUG_PATTERN
 from api.views import online_shop, customer_accounts, online_password_reset, public_pages
+from api.views.shop_sections import category_page, published_sections
 from importlib.util import find_spec
 
 
@@ -129,6 +130,7 @@ def sitemap(request):
     names = ('home', 'raynoor_store', 'raynoor_goats_public', 'raynoor_poultry_public',
              'raynoor_technology_public', 'raynoor_investors_public', 'raynoor_about_public')
     urls = [reverse(name) for name in names]
+    urls.extend(section.url for section in published_sections().values())
     rows = OnlineOfferSlug.objects.filter(is_current=True, offer__is_active=True,
                                           offer__product__is_active=True).order_by('slug')
     urls.extend(reverse('raynoor_product_detail', kwargs={'offer_id': slug})
@@ -168,6 +170,7 @@ legacy_urlpatterns = [
 # Add after api.urls so existing reverse() route names prefer these clean paths.
 urlpatterns = [
     path('shop/', online_shop.storefront, name='raynoor_store'),
+    path('shop/<slug:slug>/', category_page, name='raynoor_section'),
     path('products/<offer_slug:offer_id>/', public_product, name='raynoor_product_detail'),
     path('products/<offer_slug:offer_id>/pre-book/', public_prebook, name='raynoor_online_prebooking'),
     path('cart/', private_page(online_shop.cart), name='raynoor_cart'),

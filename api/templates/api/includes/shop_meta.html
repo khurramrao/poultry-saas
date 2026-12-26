@@ -1,0 +1,8 @@
+{% load shop_seo %}<link rel="canonical" href="{{ url }}">
+<meta property="og:site_name" content="RayNoor Organic Farms">
+<meta property="og:type" content="{{ social_type }}">
+<meta property="og:url" content="{{ url }}">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+{% if images %}<meta property="og:image" content="{{ images.0 }}">{% endif %}
+{% if schema %}<script type="application/ld+json">{{ schema|schema_json }}</script>{% endif %}
